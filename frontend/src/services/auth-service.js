@@ -1,5 +1,17 @@
 import { SupabaseApiError, check } from './service-helpers.js';
 
+const ALLOWED_IMAGE_MIMES = Object.freeze({
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
+});
+
+export function safeImageExtension(file) {
+  return ALLOWED_IMAGE_MIMES[String(file?.type || '').toLowerCase()] || null;
+}
+
 export function createAuthService({ supabase, onUnauthorized = () => {} }) {
   async function user(required = true) {
     const result = await supabase.auth.getUser();
@@ -46,9 +58,9 @@ export function createAuthService({ supabase, onUnauthorized = () => {} }) {
   }
 
   async function uploadPrivateImage(path, file) {
-    if (!file || !file.type?.startsWith('image/')) {
+    if (!file || !safeImageExtension(file)) {
       throw new SupabaseApiError('Tệp ảnh không hợp lệ.', 422, {
-        image: ['Chọn JPG, PNG hoặc WEBP.'],
+        image: ['Chỉ chấp nhận ảnh JPG, PNG, WEBP, GIF hoặc AVIF.'],
       });
     }
     if (file.size > 5 * 1024 * 1024) {
@@ -58,7 +70,7 @@ export function createAuthService({ supabase, onUnauthorized = () => {} }) {
     }
     const result = await supabase.storage.from('fcms-private').upload(path, file, {
       upsert: true,
-      contentType: file.type,
+      contentType: String(file.type).toLowerCase(),
       cacheControl: '31536000',
     });
     if (result.error) {
@@ -198,7 +210,8 @@ export function createAuthService({ supabase, onUnauthorized = () => {} }) {
         return { data: { version: null } };
       }
       const file = data.image;
-      const path = `accounts/${current.id}/avatar-${crypto.randomUUID()}.${file.type.split('/')[1] || 'bin'}`;
+      const ext = safeImageExtension(file) || 'bin';
+      const path = `accounts/${current.id}/avatar-${crypto.randomUUID()}.${ext}`;
       await uploadPrivateImage(path, file);
       check(
         await supabase
@@ -216,6 +229,7 @@ export function createAuthService({ supabase, onUnauthorized = () => {} }) {
   return {
     user,
     profile,
+    safeImageExtension,
     uploadPrivateImage,
     deletePrivateImage,
     handleAuthRequest,

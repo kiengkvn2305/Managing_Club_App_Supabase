@@ -618,7 +618,14 @@ async function loadView() {
   render();
 
   try {
-    if (s.user && tenant && !s.user.is_system_admin) {
+    if (
+      s.user &&
+      tenant &&
+      !s.user.is_system_admin &&
+      (s.notificationsClubId !== tenant || Date.now() - (s.notificationsAt || 0) > 60000)
+    ) {
+      s.notificationsClubId = tenant;
+      s.notificationsAt = Date.now();
       api
         .get(base('/notifications'), { signal })
         .then((res) => {
@@ -627,7 +634,9 @@ async function loadView() {
             updateNotificationBadge();
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          s.notificationsAt = 0;
+        });
     }
 
     if (route === 'admin') {

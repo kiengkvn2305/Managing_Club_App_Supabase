@@ -995,10 +995,12 @@ describe('17. Thông báo tự động & Cổng Quản trị hệ thống', () =
 describe('18. Giao diện di động (Mobile UX), Sidebar thu gọn & PWA', () => {
   test('index.html có meta PWA và styles.css có responsive mobile drawer + anti-iOS-zoom 16px', () => {
     const html = readText('frontend/index.html');
+    const themeInit = readText('frontend/public/theme-init.js');
     const css = readText('frontend/src/styles.css');
     assert.match(html, /viewport-fit=cover/);
     assert.match(html, /apple-mobile-web-app-capable/);
-    assert.match(html, /is-standalone/);
+    assert.match(html, /\/theme-init\.js/);
+    assert.match(themeInit, /is-standalone/);
     assert.match(css, /safe-area-inset-top/);
     assert.match(css, /display-mode:\s*standalone/);
     assert.match(css, /@media\s*\(max-width:\s*760px\)/);

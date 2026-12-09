@@ -166,23 +166,22 @@ export function createRosterService({ supabase, authService }) {
             !(m.profile?.email && existingEmails.has(m.profile.email.toLowerCase()))
         );
 
-        for (const m of missingMembers) {
-          const fullName = m.profile?.name || m.title || 'Thành viên CLB';
-          const email = m.profile?.email || null;
-          const { data: newPlayer } = await supabase
-            .from('player_profiles')
-            .insert({
-              club_id: clubId,
-              user_id: m.user_id,
-              full_name: fullName,
-              email: email,
-              status: 'active',
-            })
-            .select('*,team_players(team_id,jersey_number,position,team:teams(id,name,format))')
-            .maybeSingle();
-
-          if (newPlayer) {
-            rows.push(newPlayer);
+        if (missingMembers.length > 0 && typeof supabase?.rpc === 'function') {
+          const { data: syncedCount, error: syncErr } = await supabase.rpc(
+            'sync_missing_club_player_profiles',
+            { p_club_id: clubId }
+          );
+          if (!syncErr && Number(syncedCount) > 0) {
+            rows =
+              check(
+                await supabase
+                  .from('player_profiles')
+                  .select(
+                    '*,team_players(team_id,jersey_number,position,team:teams(id,name,format))'
+                  )
+                  .eq('club_id', clubId)
+                  .order('full_name')
+              ) || rows;
           }
         }
       }
@@ -415,7 +414,8 @@ export function createRosterService({ supabase, authService }) {
       }
 
       const file = data.image;
-      const path = `players/${clubId}/${playerId}/avatar-${crypto.randomUUID()}.${file.type.split('/')[1] || 'bin'}`;
+      const ext = authService.safeImageExtension?.(file) || 'bin';
+      const path = `players/${clubId}/${playerId}/avatar-${crypto.randomUUID()}.${ext}`;
       await authService.uploadPrivateImage(path, file);
       check(
         await supabase

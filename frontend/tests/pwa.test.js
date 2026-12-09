@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { createAuthService, safeImageExtension } from "../src/services/auth-service.js";
 const source = readFileSync(
   new URL("../public/sw.js", import.meta.url),
   "utf8",
@@ -76,4 +77,42 @@ test("PWA manifest, offline page, Cloudflare headers/redirects and mobile respon
   const lineupsJs = readFileSync(new URL("../src/lineups.js", import.meta.url), "utf8");
   assert.match(lineupsJs, /pointerdown/);
   assert.match(lineupsJs, /pointermove/);
+});
+
+test("security hardening: strict CSP without inline script, raster-only image upload, and DB hardening migration", async () => {
+  const headers = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
+  assert.match(headers, /X-Frame-Options:\s*DENY/);
+  assert.match(headers, /Content-Security-Policy:[\s\S]*script-src 'self'/);
+  assert.match(headers, /Content-Security-Policy:[\s\S]*frame-ancestors 'none'/);
+  assert.doesNotMatch(headers, /script-src[^;]*'unsafe-inline'/);
+
+  const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(indexHtml, /<script src="\/theme-init\.js"><\/script>/);
+  assert.doesNotMatch(indexHtml, /<script>\s*try/);
+
+  assert.equal(safeImageExtension({ type: "image/png" }), "png");
+  assert.equal(safeImageExtension({ type: "image/jpeg" }), "jpg");
+  assert.equal(safeImageExtension({ type: "image/svg+xml" }), null);
+  assert.equal(safeImageExtension({ type: "text/html" }), null);
+
+  const authService = createAuthService({
+    supabase: {
+      storage: {
+        from: () => ({ upload: async () => ({ data: {}, error: null }) }),
+      },
+    },
+  });
+  await assert.rejects(
+    () => authService.uploadPrivateImage("accounts/u1/x.svg", { type: "image/svg+xml", size: 120 }),
+    /Tệp ảnh không hợp lệ/
+  );
+
+  const hardeningSql = readFileSync(
+    new URL("../../supabase/migrations/20261209000001_security_and_scalability_hardening.sql", import.meta.url),
+    "utf8"
+  );
+  assert.match(hardeningSql, /revoke insert, update on public\.player_profiles from authenticated/);
+  assert.match(hardeningSql, /revoke insert, update, delete on public\.clubs from authenticated/);
+  assert.match(hardeningSql, /file_size_limit\s*=\s*5242880/);
+  assert.match(hardeningSql, /least\(coalesce\(p_limit,\s*200\),\s*500\)/);
 });

@@ -171,7 +171,9 @@ export function createClubService({ supabase, authService }) {
     if (!currentProfile) return { data: [] };
     let activeRows = [];
     if (currentProfile.is_system_admin) {
-      const allClubs = check(await supabase.from('clubs').select('*').is('deleted_at', null).order('id')) || [];
+      let clubQuery = supabase.from('clubs').select('*').is('deleted_at', null).order('id');
+      if (typeof clubQuery.limit === 'function') clubQuery = clubQuery.limit(200);
+      const allClubs = check(await clubQuery) || [];
       activeRows = allClubs.map((club) => ({
         club,
         role: 'owner',
@@ -337,11 +339,15 @@ export function createClubService({ supabase, authService }) {
         return { data: rpcClubs };
       }
 
-      const { data: rawClubs, error: clubErr } = await supabase
+      let fallbackClubQuery = supabase
         .from('clubs')
         .select('*')
         .is('deleted_at', null)
         .order('created_at', { ascending: false });
+      if (typeof fallbackClubQuery.limit === 'function') {
+        fallbackClubQuery = fallbackClubQuery.limit(200);
+      }
+      const { data: rawClubs, error: clubErr } = await fallbackClubQuery;
 
       if (clubErr) {
         console.warn('admin clubs fallback error:', clubErr);
@@ -446,10 +452,14 @@ export function createClubService({ supabase, authService }) {
         return { data: rpcUsers };
       }
 
-      const { data: profiles, error } = await supabase
+      let fallbackUsersQuery = supabase
         .from('profiles')
         .select('*')
         .order('created_at', { ascending: false });
+      if (typeof fallbackUsersQuery.limit === 'function') {
+        fallbackUsersQuery = fallbackUsersQuery.limit(200);
+      }
+      const { data: profiles, error } = await fallbackUsersQuery;
 
       if (error) return { data: [] };
 
@@ -559,7 +569,8 @@ export function createClubService({ supabase, authService }) {
       }
 
       const file = data.image;
-      const path = `clubs/${clubId}/${kind}-${crypto.randomUUID()}.${file.type.split('/')[1] || 'bin'}`;
+      const ext = authService.safeImageExtension?.(file) || 'bin';
+      const path = `clubs/${clubId}/${kind}-${crypto.randomUUID()}.${ext}`;
       await authService.uploadPrivateImage(path, file);
       let rpcOk = false;
       if (typeof supabase?.rpc === 'function') {

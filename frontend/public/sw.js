@@ -1,6 +1,7 @@
-const CACHE = "fcms-static-v3-safearea";
+const CACHE = "fcms-static-v4-security";
 const SHELL = [
   "/offline.html",
+  "/theme-init.js",
   "/icons/crest.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
