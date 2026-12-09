@@ -947,6 +947,42 @@ async function loadView() {
   }
 }
 
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {}
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function confirmAction(title, message, confirmLabel, onConfirm) {
+  return dialog(
+    title,
+    message,
+    '',
+    async () => {
+      await onConfirm();
+      return true;
+    },
+    confirmLabel
+  );
+}
+
 async function action(el) {
   const a = el.dataset.action;
 
@@ -1129,34 +1165,40 @@ async function action(el) {
   if (a === 'copy-code') {
     const code = el.dataset.code;
     if (code) {
-      await navigator.clipboard.writeText(code);
-      toast(`Đã sao chép mã mời: ${code}`);
+      const ok = await copyText(code);
+      toast(ok ? `Đã sao chép mã mời: ${code}` : `Mã mời của bạn: ${code}`);
     }
     return;
   }
 
   if (a === 'revoke-invitation') {
     const id = el.dataset.id;
-    if (confirm('Bạn có chắc chắn muốn hủy/xóa mã mời này không? Mã mời sẽ bị xóa vĩnh viễn khỏi hệ thống.')) {
-      await api.delete(base(`/invitations/${id}`));
-      toast('Đã xóa vĩnh viễn mã mời.');
-      await loadView();
-    }
+    confirmAction(
+      'Xóa mã mời?',
+      'Bạn có chắc chắn muốn hủy/xóa mã mời này không? Mã mời sẽ bị xóa vĩnh viễn khỏi hệ thống.',
+      'Xóa mã mời',
+      async () => {
+        await api.delete(base(`/invitations/${id}`));
+        toast('Đã xóa vĩnh viễn mã mời.');
+        await loadView();
+      }
+    );
     return;
   }
 
   if (a === 'remove-club-member') {
     const memberId = Number(el.dataset.id);
     const memberName = el.dataset.name || 'thành viên này';
-    if (
-      confirm(
-        `Bạn có chắc chắn muốn xóa "${memberName}" khỏi câu lạc bộ? Tài khoản này sẽ bị thu hồi toàn bộ chức vụ, quyền hạn và xóa khỏi danh sách CLB & BCN.`
-      )
-    ) {
-      await api.delete(base(`/club-memberships/${memberId}`));
-      toast(`Đã xóa ${memberName} khỏi câu lạc bộ.`);
-      await loadView();
-    }
+    confirmAction(
+      'Xóa thành viên khỏi CLB?',
+      `Bạn có chắc chắn muốn xóa "${memberName}" khỏi câu lạc bộ? Tài khoản này sẽ bị thu hồi toàn bộ chức vụ, quyền hạn và xóa khỏi danh sách CLB & BCN.`,
+      'Xóa khỏi CLB',
+      async () => {
+        await api.delete(base(`/club-memberships/${memberId}`));
+        toast(`Đã xóa ${memberName} khỏi câu lạc bộ.`);
+        await loadView();
+      }
+    );
     return;
   }
 
@@ -1181,11 +1223,16 @@ async function action(el) {
     const clubId = Number(el.dataset.id);
     const newStatus = el.dataset.status;
     const actionName = newStatus === 'archived' ? 'lưu trữ' : 'kích hoạt lại';
-    if (confirm(`Bạn có chắc muốn ${actionName} câu lạc bộ này?`)) {
-      await api.patch(`/admin/clubs/${clubId}/status`, { status: newStatus });
-      toast(`Đã ${actionName} câu lạc bộ.`);
-      await loadView();
-    }
+    confirmAction(
+      newStatus === 'archived' ? 'Lưu trữ câu lạc bộ?' : 'Kích hoạt lại câu lạc bộ?',
+      `Bạn có chắc muốn ${actionName} câu lạc bộ này?`,
+      newStatus === 'archived' ? 'Lưu trữ' : 'Mở lại',
+      async () => {
+        await api.patch(`/admin/clubs/${clubId}/status`, { status: newStatus });
+        toast(`Đã ${actionName} câu lạc bộ.`);
+        await loadView();
+      }
+    );
     return;
   }
 
@@ -1196,11 +1243,16 @@ async function action(el) {
     const msg = newIsAdmin
       ? `Cấp quyền Quản trị viên hệ thống (System Admin) cho "${name}"?`
       : `Thu hồi quyền Quản trị viên hệ thống của "${name}"?`;
-    if (confirm(msg)) {
-      await api.patch(`/admin/users/${userId}/admin`, { is_admin: newIsAdmin });
-      toast(newIsAdmin ? `Đã cấp quyền Quản trị viên cho ${name}.` : `Đã hạ quyền của ${name}.`);
-      await loadView();
-    }
+    confirmAction(
+      newIsAdmin ? 'Cấp quyền Quản trị viên?' : 'Thu hồi quyền Quản trị viên?',
+      msg,
+      newIsAdmin ? 'Cấp quyền' : 'Thu hồi',
+      async () => {
+        await api.patch(`/admin/users/${userId}/admin`, { is_admin: newIsAdmin });
+        toast(newIsAdmin ? `Đã cấp quyền Quản trị viên cho ${name}.` : `Đã hạ quyền của ${name}.`);
+        await loadView();
+      }
+    );
     return;
   }
 
@@ -1211,11 +1263,16 @@ async function action(el) {
     const msg = newIsActive
       ? `Mở khóa tài khoản "${name}"?`
       : `Khóa tài khoản "${name}"? Tài khoản này sẽ không thể đăng nhập.`;
-    if (confirm(msg)) {
-      await api.patch(`/admin/users/${userId}/active`, { is_active: newIsActive });
-      toast(newIsActive ? `Đã kích hoạt tài khoản ${name}.` : `Đã khóa tài khoản ${name}.`);
-      await loadView();
-    }
+    confirmAction(
+      newIsActive ? 'Mở khóa tài khoản?' : 'Khóa tài khoản?',
+      msg,
+      newIsActive ? 'Mở khóa' : 'Khóa tài khoản',
+      async () => {
+        await api.patch(`/admin/users/${userId}/active`, { is_active: newIsActive });
+        toast(newIsActive ? `Đã kích hoạt tài khoản ${name}.` : `Đã khóa tài khoản ${name}.`);
+        await loadView();
+      }
+    );
     return;
   }
 
@@ -1358,6 +1415,15 @@ root.addEventListener('change', (event) => {
       event.target.value !== 'month';
     form.querySelector('[data-finance-year]').hidden =
       event.target.value !== 'year';
+  }
+
+  if (event.target.closest('[data-form="dues-filter"]') && event.target.matches('select')) {
+    const data = values(event.target.closest('form'));
+    s.duesDirection = data.direction || 'asc';
+    s.duesTeam = data.team_id || '';
+    s.duesStatus = data.status || '';
+    render();
+    return;
   }
 
   if (event.target.matches('[data-club-switch]')) {
@@ -1546,6 +1612,16 @@ root.addEventListener('input', (event) => {
     if (searchInput) {
       searchInput.focus();
       searchInput.setSelectionRange(s.adminQuery.length, s.adminQuery.length);
+    }
+    return;
+  }
+  if (event.target.closest('[data-form="dues-filter"]') && event.target.name === 'q') {
+    s.duesSearch = event.target.value;
+    render();
+    const input = root.querySelector('[data-form="dues-filter"] [name="q"]');
+    if (input) {
+      input.focus();
+      input.setSelectionRange(s.duesSearch.length, s.duesSearch.length);
     }
     return;
   }

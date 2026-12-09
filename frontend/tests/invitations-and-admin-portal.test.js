@@ -403,7 +403,7 @@ test('clubPage renders invitations list table with invite code and test badge', 
   assert.ok(html.includes('Mã mời & Lời mời tham gia CLB'));
   assert.ok(html.includes('INV-ACTIVE'));
   assert.ok(html.includes('INV-REVOKED'));
-  assert.ok(html.includes('Dùng chung (Test)'));
+  assert.ok(html.includes('Dùng chung (Nhiều người)'));
   assert.ok(html.includes('Phó chủ nhiệm CLB'));
   assert.ok(html.includes('Đang chờ'));
   assert.ok(html.includes('Đã hủy'));

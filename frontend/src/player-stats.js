@@ -1,5 +1,5 @@
 import { dialog, toast } from './components/ui.js';
-import { escapeHtml as e, formatDate } from './utils.js';
+import { escapeHtml as e, formatDate, matchesSearch } from './utils.js';
 
 const input = (key, value, max, step = '1') => `<input type="number" min="0" max="${max}" step="${step}" data-stat="${key}" value="${e(value ?? '')}" aria-label="${e(key)}" style="min-width:65px;width:75px">`;
 
@@ -12,9 +12,9 @@ export async function openPlayerMatchStats({ match, api, base }) {
   const modal = dialog('Thống kê cầu thủ', `${e(match.team_name || 'Đội bóng')} · ${e(match.opponent)} · ${e(formatDate(match.match_date))}`, `<div style="grid-column:1/-1"><p>Chỉ lưu cầu thủ đã thi đấu. Để trống “Thủng lưới” nếu không ghi thống kê thủ môn; nhập 0 nếu giữ sạch lưới.</p><label for="stats-player-search">Tìm thành viên</label><input id="stats-player-search" type="search" placeholder="Tên, email hoặc ngày sinh"><div class="table-wrap"><table><thead><tr><th>Thành viên</th><th>Ngày sinh / email</th><th>Bàn</th><th>Kiến tạo</th><th>Thẻ vàng</th><th>Thẻ đỏ</th><th>Thủng lưới</th><th>Điểm 0–10</th><th></th></tr></thead><tbody>${rows.map((p) => `<tr data-player="${e(p.player_id)}"><td>${e(p.full_name)}${p.current_team_player ? '' : ' (đã rời đội)'}</td><td>${e(formatDate(p.date_of_birth) || '—')}<br>${e(p.email || '—')}</td><td>${input('goals', p.goals ?? 0, 999)}</td><td>${input('assists', p.assists ?? 0, 999)}</td><td>${input('yellow_cards', p.yellow_cards ?? 0, 2)}</td><td>${input('red_cards', p.red_cards ?? 0, 1)}</td><td>${input('goals_conceded', p.goals_conceded, 999)}</td><td>${input('rating', p.rating, 10, '0.1')}</td><td><button type="button" class="button secondary" data-save ${editable ? '' : 'disabled'}>${p.stat_id ? 'Cập nhật' : 'Ghi thi đấu'}</button><small data-status>${p.stat_id ? 'Đã ghi' : 'Chưa ghi'}</small></td></tr>`).join('')}</tbody></table></div><p data-no-players ${rows.length ? 'hidden' : ''}>Không có thành viên phù hợp.</p></div>`, async () => true, 'Đóng');
   modal.style.width = 'min(1300px, 96vw)';
   modal.querySelector('#stats-player-search').addEventListener('input', (event) => {
-    const term = event.target.value.trim().toLocaleLowerCase('vi');
+    const term = event.target.value.trim();
     let visible = 0;
-    modal.querySelectorAll('tbody tr').forEach((row) => { row.hidden = !row.textContent.toLocaleLowerCase('vi').includes(term); if (!row.hidden) visible++; });
+    modal.querySelectorAll('tbody tr').forEach((row) => { row.hidden = Boolean(term && !matchesSearch(row.textContent, term)); if (!row.hidden) visible++; });
     modal.querySelector('[data-no-players]').hidden = visible > 0;
   });
   modal.querySelectorAll('[data-save]').forEach((button) => {
@@ -25,17 +25,19 @@ export async function openPlayerMatchStats({ match, api, base }) {
     remove.textContent = 'Xóa thống kê';
     remove.hidden = row.querySelector('[data-status]').textContent !== 'Đã ghi';
     button.after(remove);
-    remove.addEventListener('click', async () => {
-      if (!confirm('Xóa thống kê trận của thành viên này?')) return;
-      remove.disabled = true;
-      try {
-        await api.delete(base(`/matches/${match.id}/player-stats/${row.dataset.player}`));
-        row.querySelector('[data-status]').textContent = 'Chưa ghi';
-        button.textContent = 'Ghi thi đấu';
-        remove.hidden = true;
-        toast('Đã xóa thống kê.');
-      } catch (error) { toast(error.message, true); }
-      finally { if (remove.isConnected) remove.disabled = false; }
+    remove.addEventListener('click', () => {
+      dialog('Xóa thống kê cầu thủ?', 'Thống kê trận đấu của thành viên này sẽ bị xóa.', '', async () => {
+        remove.disabled = true;
+        try {
+          await api.delete(base(`/matches/${match.id}/player-stats/${row.dataset.player}`));
+          row.querySelector('[data-status]').textContent = 'Chưa ghi';
+          button.textContent = 'Ghi thi đấu';
+          remove.hidden = true;
+          toast('Đã xóa thống kê.');
+        } catch (error) { toast(error.message, true); }
+        finally { if (remove.isConnected) remove.disabled = false; }
+        return true;
+      }, 'Xóa thống kê');
     });
     button.addEventListener('click', async () => {
     const row = button.closest('tr');

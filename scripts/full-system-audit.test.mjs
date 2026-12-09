@@ -1004,3 +1004,34 @@ describe('18. Giao diện di động (Mobile UX), Sidebar thu gọn & PWA', () =
     assert.match(css, /sidebar-collapsed/);
   });
 });
+
+// ============================================================================
+// 19. QA TRẢI NGHIỆM NGƯỜI DÙNG (UX), LOGO MỚI & ĐỒNG BỘ MÚI GIỜ
+// ============================================================================
+describe('19. QA Trải nghiệm người dùng (UX), Logo mới & Đồng bộ múi giờ VN', () => {
+  test('Logo mới crest.svg có thiết kế FC monogram + ngôi sao và được nhúng trong boot-screen', () => {
+    const svg = readText('frontend/public/icons/crest.svg');
+    const html = readText('frontend/index.html');
+    assert.match(svg, /#4ef5b8/);
+    assert.match(svg, /#f5b841/);
+    assert.match(html, /boot-mark[\s\S]*\/icons\/crest\.svg/);
+  });
+
+  test('Không còn dùng window.confirm() thô ở app.js và player-stats.js; không còn chữ "Test" dư ở UI mã mời', () => {
+    const appSrc = readText('frontend/src/app.js');
+    const statsSrc = readText('frontend/src/player-stats.js');
+    const clubPageSrc = readText('frontend/src/views/club-page.js');
+    const boardPageSrc = readText('frontend/src/views/board-page.js');
+    assert.doesNotMatch(appSrc, /\bconfirm\(/);
+    assert.doesNotMatch(statsSrc, /\bconfirm\(/);
+    assert.doesNotMatch(clubPageSrc, /Dùng chung \(Test\)|test quyền hạn/i);
+    assert.doesNotMatch(boardPageSrc, /Dùng chung \(Test\)|để test/i);
+  });
+
+  test('Trang Đóng quỹ lọc trực tiếp khi gõ tìm kiếm / đổi select và roster-service dùng giờ VN cho joined_on/left_on', () => {
+    const appSrc = readText('frontend/src/app.js');
+    const rosterSvcSrc = readText('frontend/src/services/roster-service.js');
+    assert.match(appSrc, /dues-filter[\s\S]*s\.duesSearch/);
+    assert.doesNotMatch(rosterSvcSrc, /(joined_on|left_on):\s*new Date\(\)\.toISOString\(\)/);
+  });
+});

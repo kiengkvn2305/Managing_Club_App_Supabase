@@ -77,7 +77,7 @@ export function clubPage() {
         <div class="panel-head">
           <div>
             <h2>Mã mời & Lời mời tham gia CLB</h2>
-            <p class="muted">Tạo mã mời có sẵn chức vụ và phân quyền để kết nạp hoặc test quyền hạn.</p>
+            <p class="muted">Tạo mã mời có sẵn chức vụ và phân quyền để kết nạp thành viên mới.</p>
           </div>
           ${canInvite ? button('invite', 'Tạo mã mời mới', 'plus') : ''}
         </div>
@@ -88,7 +88,7 @@ export function clubPage() {
               return `
                 <div class="empty-state" style="padding:1.5rem;text-align:center;color:var(--muted);">
                   <p>Chưa có mã mời nào được tạo cho CLB này.</p>
-                  <p style="font-size:0.875rem;margin-bottom:1rem;">Tạo mã mời có sẵn chức vụ và quyền hạn để chia sẻ hoặc test ngay lập tức.</p>
+                  <p style="font-size:0.875rem;margin-bottom:1rem;">Tạo mã mời có sẵn chức vụ và quyền hạn để chia sẻ cho thành viên tham gia ngay.</p>
                   ${canInvite ? button('invite', 'Tạo mã mời mới ngay', 'plus') : ''}
                 </div>
               `;
@@ -133,7 +133,7 @@ export function clubPage() {
                               <strong style="font-family:monospace;letter-spacing:1px;font-size:1rem;color:var(--primary);">${e(code)}</strong>
                             </td>
                             <td>
-                              ${inv.email ? `<span>${e(inv.email)}</span>` : '<span class="badge secondary" style="font-size:0.75rem;">Dùng chung (Test)</span>'}
+                              ${inv.email ? `<span>${e(inv.email)}</span>` : '<span class="badge secondary" style="font-size:0.75rem;">Dùng chung (Nhiều người)</span>'}
                             </td>
                             <td>
                               <strong>${e(inv.title || 'Thành viên')}</strong>

@@ -566,7 +566,7 @@ export function createRosterService({ supabase, authService }) {
         try {
           await supabase
             .from('team_membership_periods')
-            .update({ left_on: new Date().toISOString().slice(0, 10), updated_at: new Date().toISOString() })
+            .update({ left_on: vietnamToday(), updated_at: new Date().toISOString() })
             .eq('club_id', clubId)
             .eq('team_id', pTeamId)
             .in('player_id', toDelete)
@@ -588,7 +588,7 @@ export function createRosterService({ supabase, authService }) {
           club_id: clubId,
           team_id: pTeamId,
           player_id: pid,
-          joined_on: new Date().toISOString().slice(0, 10),
+          joined_on: vietnamToday(),
         }));
         try {
           await supabase.from('team_membership_periods').insert(periodRows);

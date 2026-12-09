@@ -239,7 +239,7 @@ export function boardPage() {
       ${(() => {
         const list = s.clubInvitations || [];
         if (!list.length) {
-          return '<div class="panel-body"><p class="muted">Chưa có mã mời nào. Bấm "Tạo mã mời mới" để tạo mã và cấp sẵn quyền hạn để test.</p></div>';
+          return '<div class="panel-body"><p class="muted">Chưa có mã mời nào. Bấm "Tạo mã mời mới" để tạo mã và cấp sẵn quyền hạn cho thành viên.</p></div>';
         }
         return `
           <div class="table-wrap">
@@ -281,7 +281,7 @@ export function boardPage() {
                     return `
                     <tr>
                       <td><strong style="font-family:monospace;letter-spacing:1px;font-size:1rem;color:var(--primary);">${e(code)}</strong></td>
-                      <td>${inv.email ? `<span>${e(inv.email)}</span>` : '<span class="badge secondary" style="font-size:0.75rem;">Dùng chung (Test)</span>'}</td>
+                      <td>${inv.email ? `<span>${e(inv.email)}</span>` : '<span class="badge secondary" style="font-size:0.75rem;">Dùng chung (Nhiều người)</span>'}</td>
                       <td>
                         <strong>${e(inv.title || 'Thành viên')}</strong>
                         ${permsCount ? `<br><small class="muted">${permsCount} quyền tùy chỉnh</small>` : ''}
