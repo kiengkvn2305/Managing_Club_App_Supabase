@@ -1,4 +1,4 @@
-const CACHE = "fcms-static-v2-mime";
+const CACHE = "fcms-static-v3-safearea";
 const SHELL = [
   "/offline.html",
   "/icons/crest.svg",

@@ -998,6 +998,9 @@ describe('18. Giao diện di động (Mobile UX), Sidebar thu gọn & PWA', () =
     const css = readText('frontend/src/styles.css');
     assert.match(html, /viewport-fit=cover/);
     assert.match(html, /apple-mobile-web-app-capable/);
+    assert.match(html, /is-standalone/);
+    assert.match(css, /safe-area-inset-top/);
+    assert.match(css, /display-mode:\s*standalone/);
     assert.match(css, /@media\s*\(max-width:\s*760px\)/);
     assert.match(css, /font-size:\s*16px/);
     assert.match(css, /mobile-menu-open/);
