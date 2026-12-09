@@ -14,21 +14,22 @@
       <stop offset="100%" stop-color="#071628"/>
     </linearGradient>
     <linearGradient id="fcGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#6ffad0"/>
-      <stop offset="100%" stop-color="#1dd394"/>
+      <stop offset="0%" stop-color="#76fbd4"/>
+      <stop offset="100%" stop-color="#1ed696"/>
     </linearGradient>
   </defs>
   <rect width="192" height="192" rx="44" fill="url(#bgGrad)"/>
-  <path d="M96 18 158 41v48c0 41-26 69-62 85-36-16-62-44-62-85V41Z" fill="url(#rimGrad)"/>
-  <path d="M96 26 150 46v43c0 36-22 61-54 75-32-14-54-39-54-75V46Z" fill="url(#innerGrad)"/>
-  <!-- Subtle pitch center arc & line -->
-  <path d="M52 104h88" stroke="#2ce59b" stroke-opacity="0.16" stroke-width="2"/>
-  <circle cx="96" cy="104" r="22" fill="none" stroke="#2ce59b" stroke-opacity="0.16" stroke-width="2"/>
-  <!-- Crown star -->
-  <polygon points="96,38 99.5,45.5 107.8,46.5 101.6,52.2 103.3,60.3 96,56.2 88.7,60.3 90.4,52.2 84.2,46.5 92.5,45.5" fill="#f5b841"/>
-  <!-- Crisp FC monogram -->
-  <path d="M59 73h37l-4 12H73v11h19l-3 12H73v24H59Z" fill="url(#fcGrad)"/>
-  <path d="M132 86c-4-7-11-11-19-11-14 0-24 11-24 27s10 27 24 27c8 0 15-4 19-11l-11-7c-2 4-5 6-8 6-6 0-10-6-10-15s4-15 10-15c3 0 6 2 8 6Z" fill="#ffffff"/>
-  <!-- Gold speed chevron -->
-  <polygon points="88,142 104,142 96,152" fill="#f5b841"/>
+  <!-- Outer & inner symmetric shield with generous margin -->
+  <path d="M96 18 L156 40 V88 C156 128 130 156 96 172 C62 156 36 128 36 88 V40 Z" fill="url(#rimGrad)"/>
+  <path d="M96 27 L147 46 V88 C147 123 124 148 96 162 C68 148 45 123 45 88 V46 Z" fill="url(#innerGrad)"/>
+  <!-- Subtle pitch center mark -->
+  <line x1="56" y1="98" x2="136" y2="98" stroke="#2ce59b" stroke-opacity="0.14" stroke-width="2"/>
+  <circle cx="96" cy="98" r="20" fill="none" stroke="#2ce59b" stroke-opacity="0.14" stroke-width="2"/>
+  <!-- Centered crown star -->
+  <polygon points="96,40 99,46.5 106,47.4 100.8,52.2 102.2,59 96,55.6 89.8,59 91.2,52.2 86,47.4 93,46.5" fill="#f5b841"/>
+  <!-- Balanced, optically centered FC monogram (x=64..128, y=76..118) -->
+  <path d="M64 76 H91 V85 H74 V93 H88 V102 H74 V118 H64 Z" fill="url(#fcGrad)"/>
+  <path d="M116 76 C104 76 96 85 96 97 C96 109 104 118 116 118 C122 118 126 115 129 111 L122 105 C120 107.5 118.2 109 115.5 109 C109.5 109 106 104 106 97 C106 90 109.5 85 115.5 85 C118.2 85 120 86.5 122 89 L129 83 C126 79 122 76 116 76 Z" fill="#ffffff"/>
+  <!-- Centered bottom accent diamond -->
+  <polygon points="96,131 102,138 96,145 90,138" fill="#f5b841"/>
 </svg>

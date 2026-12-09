@@ -1030,8 +1030,11 @@ describe('19. QA Trải nghiệm người dùng (UX), Logo mới & Đồng bộ 
 
   test('Trang Đóng quỹ lọc trực tiếp khi gõ tìm kiếm / đổi select và roster-service dùng giờ VN cho joined_on/left_on', () => {
     const appSrc = readText('frontend/src/app.js');
+    const css = readText('frontend/src/styles.css');
     const rosterSvcSrc = readText('frontend/src/services/roster-service.js');
     assert.match(appSrc, /dues-filter[\s\S]*s\.duesSearch/);
+    assert.doesNotMatch(appSrc, /<nav class="bottom-nav"/);
+    assert.match(css, /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
     assert.doesNotMatch(rosterSvcSrc, /(joined_on|left_on):\s*new Date\(\)\.toISOString\(\)/);
   });
 });

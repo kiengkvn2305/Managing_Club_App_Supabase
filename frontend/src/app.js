@@ -421,13 +421,12 @@ function render() {
           </div>
           <div class="mobile-topbar-start">
             <button type="button" class="icon-button mobile-menu-trigger" data-action="toggle-mobile-menu" aria-label="Mở danh mục chức năng" title="Danh mục chức năng">
-              ${icon('menu')}
+              ${icon('menu')}<span>Chức năng</span>
             </button>
             <a class="brand mobile-brand" href="${isSysAdmin ? '#admin' : '#dashboard'}">
               <img src="/icons/crest.svg" alt="">FCMS <small>${isSysAdmin ? 'ADMIN' : 'PRO'}</small>
             </a>
           </div>
-          <time class="mobile-clock" data-vietnam-clock aria-label="Thời gian hiện tại UTC+7">Đang tải thời gian…</time>
           <div class="header-actions">
             ${
               !isSysAdmin && club
@@ -463,12 +462,9 @@ function render() {
           <footer>© ${new Date().getFullYear()} FCMS PRO. Cùng câu lạc bộ vươn xa.</footer>
         </main>
       </div>
-      <nav class="bottom-nav" aria-label="Điều hướng di động">${nav()}</nav>
     </div>
   `;
   startVietnamClock();
-  const activeMobileTab = root.querySelector('.bottom-nav .nav-link.active');
-  activeMobileTab?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
 }
 
 function clearSession() {
