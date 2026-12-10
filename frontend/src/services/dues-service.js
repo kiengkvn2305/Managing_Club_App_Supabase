@@ -234,6 +234,17 @@ export function createDuesService({ supabase }) {
   async function handleDuesRequest(clean, method, data, params, clubId) {
     if (!clubId) return null;
 
+    if (clean === `/clubs/${clubId}/dues/import` && method === 'POST') {
+      return {
+        data: check(
+          await supabase.rpc('import_club_dues', {
+            p_club_id: clubId,
+            p_rows: Array.isArray(data.rows) ? data.rows : [],
+          })
+        ),
+      };
+    }
+
     if (clean.endsWith('/dues') && method === 'GET') {
       return getDues(clubId, params);
     }

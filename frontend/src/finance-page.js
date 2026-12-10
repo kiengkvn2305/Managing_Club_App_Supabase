@@ -249,6 +249,7 @@ export function financePage() {
       <div class="page-actions">
         ${button('manage-finance-periods', 'Kỳ kế toán / Khóa sổ', 'shield', 'secondary')}
         ${button('export-finance', 'Xuất Excel', 'arrow', 'secondary')}
+        ${currentClub()?.can_manage_finance ? button('import-finance', 'Nhập Excel', 'plus', 'secondary') : ''}
         ${currentClub()?.can_manage_finance ? button('new-finance', 'Ghi thu chi') : ''}
       </div>
     </div>

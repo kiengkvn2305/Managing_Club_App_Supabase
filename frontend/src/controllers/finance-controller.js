@@ -1,4 +1,5 @@
 import { formatMonth, formatVietnamDateTime } from '../utils.js';
+import { downloadFinanceTemplate, parseFinanceImport } from '../spreadsheets.js';
 
 export function createFinanceController(ctx) {
   async function openFinancialPeriodsModal() {
@@ -207,6 +208,61 @@ export function createFinanceController(ctx) {
             ctx.toast('Đã ghi khoản thu chi.');
           })
       );
+    }
+
+    if (a === 'import-finance') {
+      if (!ctx.requirePermission(ctx.currentClub()?.can_manage_finance, 'Nhập Excel sổ thu chi')) return true;
+      const info =
+        `<div class="lineup-editor">` +
+        `<p>Hỗ trợ file <strong>.xlsx</strong> (tối đa 500 dòng, 5 MB) theo mẫu kết hợp Sổ thu chi hoặc bảng kê 7 cột (<em>THÁNG, Ngày, Nội dung chi, Danh mục, Số tiền (VNĐ), Người chi, Ghi chú / Chứng từ</em>). Dòng ví dụ <strong>VD</strong> và dòng tổng cuối bảng được tự động bỏ qua.</p>` +
+        `<div style="margin-bottom:0.75rem;"><button type="button" class="button secondary" data-download-finance-template>Tải mẫu Excel Sổ thu chi</button></div>` +
+        ctx.select(
+          'default_type',
+          'Loại mặc định (dùng khi file không có cột Loại)',
+          [
+            ['expense', 'Khoản Chi'],
+            ['income', 'Khoản Thu'],
+          ],
+          'expense'
+        ) +
+        `<div class="field"><label for="finance-import-file">File Sổ thu chi (.xlsx)</label><input id="finance-import-file" type="file" name="finance_file" accept=".xlsx" required></div>` +
+        `</div>`;
+
+      const modal = ctx.dialog(
+        'Nhập Sổ thu chi từ Excel',
+        'Toàn bộ các dòng hợp lệ sẽ được kiểm tra kỳ kế toán và ghi đồng loạt vào Sổ thu chi.',
+        info,
+        (form) =>
+          ctx.submit(
+            form,
+            'import-finance',
+            async (data) => {
+              const file = form.elements.finance_file?.files?.[0];
+              const rows = await parseFinanceImport(file, {
+                defaultType: data.default_type || 'expense',
+              });
+              const res = await ctx.api.post(ctx.base('/finance/import'), { rows });
+              const d = res.data || {};
+              ctx.state.financePage = 1;
+              await ctx.loadView();
+              const parts = [];
+              if (Number(d.income_total) > 0) parts.push(`Thu: ${ctx.number(d.income_total)} đ`);
+              if (Number(d.expense_total) > 0) parts.push(`Chi: ${ctx.number(d.expense_total)} đ`);
+              ctx.toast(
+                `Đã nhập ${d.imported || rows.length} giao dịch vào Sổ thu chi${parts.length ? ` (${parts.join(' · ')})` : ''}.`
+              );
+            },
+            'Xác nhận nhập'
+          ),
+        'Xác nhận nhập'
+      );
+
+      modal
+        .querySelector('[data-download-finance-template]')
+        ?.addEventListener('click', () =>
+          downloadFinanceTemplate().catch((err) => ctx.toast(err.message, true))
+        );
+      return modal;
     }
 
     if (a === 'export-finance') {

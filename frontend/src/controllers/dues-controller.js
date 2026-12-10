@@ -1,4 +1,5 @@
 import { formatMonth } from '../utils.js';
+import { downloadDuesTemplate, parseDuesImport } from '../spreadsheets.js';
 
 export function createDuesController(ctx) {
   async function handleAction(a, el) {
@@ -156,6 +157,51 @@ export function createDuesController(ctx) {
             ctx.toast('Đã cập nhật quỹ đội.');
           })
       );
+    }
+
+    if (a === 'import-dues') {
+      if (!ctx.requirePermission(ctx.currentClub()?.can_manage_finance, 'Nhập Excel đóng quỹ')) return true;
+      const info =
+        `<div class="lineup-editor">` +
+        `<p>Hỗ trợ file <strong>.xlsx</strong> (tối đa 500 dòng, 5 MB). Ghi đóng hoặc miễn quỹ riêng theo từng đội và <strong>tự động tạo bút toán Thu trong Sổ thu chi</strong> kèm đầy đủ Ngày, Danh mục, Người thu / nộp và Ghi chú / Chứng từ. Dòng ví dụ <strong>VD</strong> được tự động bỏ qua.</p>` +
+        `<div style="margin-bottom:0.75rem;"><button type="button" class="button secondary" data-download-dues-template>Tải mẫu Excel Đóng quỹ</button></div>` +
+        `<div class="field"><label for="dues-import-file">File Đóng quỹ (.xlsx)</label><input id="dues-import-file" type="file" name="dues_file" accept=".xlsx" required></div>` +
+        `</div>`;
+
+      const modal = ctx.dialog(
+        'Nhập Đóng quỹ từ Excel',
+        'Các khoản đã đóng từ trước sẽ tự động được bỏ qua để không thu trùng hai lần.',
+        info,
+        (form) =>
+          ctx.submit(
+            form,
+            'import-dues',
+            async () => {
+              const file = form.elements.dues_file?.files?.[0];
+              const rows = await parseDuesImport(file, {
+                defaultMonth: ctx.state.duesMonth,
+                today: ctx.vietnamToday(),
+              });
+              const res = await ctx.api.post(ctx.base('/dues/import'), { rows });
+              const d = res.data || {};
+              await ctx.loadView();
+              ctx.toast(
+                `Đã ghi nhận ${d.recorded ?? rows.length} dòng đóng quỹ${d.skipped ? ` (bỏ qua ${d.skipped} dòng đã hoàn tất)` : ''}${Number(d.total_amount) > 0 ? ` · Ghi Sổ thu chi: ${ctx.number(d.total_amount)} đ` : ''}.`
+              );
+            },
+            'Xác nhận nhập'
+          ),
+        'Xác nhận nhập'
+      );
+
+      modal
+        .querySelector('[data-download-dues-template]')
+        ?.addEventListener('click', () =>
+          downloadDuesTemplate(ctx.state.teams, ctx.state.duesMonth).catch((err) =>
+            ctx.toast(err.message, true)
+          )
+        );
+      return modal;
     }
 
     if (a === 'maintenance-fee-settings') {

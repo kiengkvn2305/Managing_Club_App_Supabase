@@ -64,7 +64,7 @@ export function duesPage() {
       </div>
       ${
         club?.can_manage_finance
-          ? `<div class="page-actions">${button('maintenance-fee-settings', 'Cài đặt phí duy trì', 'shield', 'secondary')}</div>`
+          ? `<div class="page-actions">${button('import-dues', 'Nhập Excel', 'plus', 'secondary')}${button('maintenance-fee-settings', 'Cài đặt phí duy trì', 'shield', 'secondary')}</div>`
           : ''
       }
     </div>

@@ -169,6 +169,17 @@ export function createFinanceService({ supabase, authService }) {
       };
     }
 
+    if (clean === `/clubs/${clubId}/finance/import` && method === 'POST') {
+      return {
+        data: check(
+          await supabase.rpc('import_finance_transactions', {
+            p_club_id: clubId,
+            p_rows: Array.isArray(data.rows) ? data.rows : [],
+          })
+        ),
+      };
+    }
+
     if (clean.endsWith('/finance') && method === 'GET') {
       return finance(clubId, params);
     }

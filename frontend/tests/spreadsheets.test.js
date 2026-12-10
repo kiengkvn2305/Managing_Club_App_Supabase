@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
-import { parseMembers, buildMembersWorkbook, buildFinanceWorkbook } from '../src/spreadsheets.js';
+import {
+  parseMembers,
+  buildMembersWorkbook,
+  buildFinanceWorkbook,
+  buildFinanceTemplateWorkbook,
+  parseFinanceImport,
+  buildDuesTemplateWorkbook,
+  parseDuesImport,
+} from '../src/spreadsheets.js';
 
 const headers = ['full_name', 'email', 'phone', 'date_of_birth', 'position', 'preferred_foot', 'status', 'notes'];
 async function fileWith(row) {
@@ -114,4 +122,120 @@ test('large 500-row Excel exports (members and finance) build valid workbooks', 
   const fBook = await buildFinanceWorkbook(txRows, { income: 25000000, expense: 12000000, balance: 13000000, remaining: 13000000 }, []);
   assert.equal(fBook.worksheets[0].rowCount, 506);
   assert.equal(fBook.worksheets[1].name, 'Dieu chinh quy');
+});
+
+test('parseFinanceImport supports exact 7-column expense screenshot sheet (skipping VD & Tổng rows) and 8-column combined Thu/Chi template', async () => {
+  // 1. Exact 7-column layout from user screenshot
+  const expenseBook = new ExcelJS.Workbook();
+  const s1 = expenseBook.addWorksheet('Bang ke chi');
+  s1.addRow(['THÁNG', 'Ngày', 'Nội dung chi', 'Danh mục', 'Số tiền (VNĐ)', 'Người chi', 'Ghi chú / Chứng từ']);
+  s1.addRow(['VD', '05/09/2026', 'Thuê sân tập buổi 1', 'Sân tập', '600.000', 'Nguyễn Văn B', 'Dòng ví dụ – không tính vào tổng']);
+  s1.addRow(['09/2026', '12/09/2026', 'Thuê sân tập buổi 2', 'Sân tập', '650.000', 'Nguyễn Văn B', 'HĐ #02']);
+  s1.addRow(['09/2026', '19/09/2026', 'Mua nước suối cả đội', 'Nước uống', 120000, 'Lê Minh', '']);
+  s1.addRow(['Tổng cộng', '', '', '', { formula: 'SUM(E3:E4)', result: 770000 }, '', '']);
+  const buf1 = await expenseBook.xlsx.writeBuffer();
+
+  const parsed7 = await parseFinanceImport({
+    name: 'bang-ke-chi.xlsx',
+    size: buf1.byteLength,
+    arrayBuffer: async () => buf1,
+  });
+  assert.equal(parsed7.length, 2);
+  assert.deepEqual(parsed7[0], {
+    source_row: 3,
+    occurred_on: '2026-09-12',
+    type: 'expense',
+    description: 'Thuê sân tập buổi 2',
+    category: 'Sân tập',
+    amount: 650000,
+    paid_by: 'Nguyễn Văn B',
+    notes: 'HĐ #02',
+  });
+  assert.equal(parsed7[1].type, 'expense');
+  assert.equal(parsed7[1].amount, 120000);
+
+  // 2. 8-column combined Sổ thu chi template with both Thu and Chi
+  const tplBook = await buildFinanceTemplateWorkbook();
+  const s2 = tplBook.worksheets[0];
+  s2.addRow(['10/2026', '03/10/2026', 'Thu', 'Tài trợ giải giao hữu', 'Tài trợ', '2.000.000', 'Trần Khoa', 'CK VCB']);
+  s2.addRow(['10/2026', '04/10/2026', 'Chi', 'Trọng tài giao hữu', 'Giải đấu', '400.000', 'Thủ quỹ', '']);
+  const buf2 = await tplBook.xlsx.writeBuffer();
+
+  const parsed8 = await parseFinanceImport({
+    name: 'mau-so-thu-chi.xlsx',
+    size: buf2.byteLength,
+    arrayBuffer: async () => buf2,
+  });
+  assert.equal(parsed8.length, 2);
+  assert.equal(parsed8[0].type, 'income');
+  assert.equal(parsed8[0].amount, 2000000);
+  assert.equal(parsed8[1].type, 'expense');
+  assert.equal(parsed8[1].amount, 400000);
+});
+
+test('parseDuesImport skips VD row, parses team dues and ledger metadata (Ngày, Danh mục, Người thu/nộp, Ghi chú)', async () => {
+  const book = await buildDuesTemplateWorkbook([{ id: 1, name: 'Futsal Đội Lớn' }], '2026-11');
+  const sheet = book.worksheets[0];
+  sheet.addRow([
+    '11/2026',
+    '06/11/2026',
+    'Nguyễn Chí Bảo',
+    'bao@club.vn',
+    'Futsal Đội Lớn',
+    'Đã đóng',
+    1,
+    '150.000',
+    'Đóng quỹ T11',
+    'Nguyễn Chí Bảo',
+    'CK MB Bank #9981',
+  ]);
+  sheet.addRow([
+    '',
+    '',
+    'Trần Hoàng Nam',
+    '',
+    'Futsal Đội Lớn',
+    'Miễn đóng',
+    2,
+    '',
+    '',
+    '',
+    'Học bổng CLB',
+  ]);
+  const buf = await book.xlsx.writeBuffer();
+
+  const rows = await parseDuesImport(
+    { name: 'mau-dong-quy.xlsx', size: buf.byteLength, arrayBuffer: async () => buf },
+    { defaultMonth: '2026-11', today: '2026-11-10' }
+  );
+
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows[0], {
+    source_row: 3,
+    month: '2026-11-01',
+    occurred_on: '2026-11-06',
+    full_name: 'Nguyễn Chí Bảo',
+    email: 'bao@club.vn',
+    team_name: 'Futsal Đội Lớn',
+    status: 'paid',
+    months: 1,
+    amount: 150000,
+    category: 'Đóng quỹ T11',
+    paid_by: 'Nguyễn Chí Bảo',
+    notes: 'CK MB Bank #9981',
+  });
+  assert.deepEqual(rows[1], {
+    source_row: 4,
+    month: '2026-11-01',
+    occurred_on: '2026-11-10',
+    full_name: 'Trần Hoàng Nam',
+    email: null,
+    team_name: 'Futsal Đội Lớn',
+    status: 'exempt',
+    months: 2,
+    amount: null,
+    category: 'Đóng quỹ',
+    paid_by: null,
+    notes: 'Học bổng CLB',
+  });
 });
