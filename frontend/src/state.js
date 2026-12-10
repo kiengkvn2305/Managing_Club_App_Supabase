@@ -50,6 +50,8 @@ export const state = {
   financePeriod: 'month',
   financeMonth: '',
   financeYear: '',
+  financeYears: '5',
+  financeLockYear: '',
   financeAdjustmentPage: 1,
   birthdayPage: 1,
   boardMembers: [],

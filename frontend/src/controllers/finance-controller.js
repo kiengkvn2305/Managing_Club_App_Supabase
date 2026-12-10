@@ -3,6 +3,29 @@ import { downloadFinanceTemplate, parseFinanceImport } from '../spreadsheets.js'
 
 export function createFinanceController(ctx) {
   async function handleAction(a, el) {
+    if (a === 'toggle-finance-year') {
+      if (!ctx.requirePermission(ctx.currentClub()?.can_manage_finance, 'Chốt hoặc mở lại sổ thu chi')) return true;
+      const year = Number(el.closest('.finance-close-panel')?.querySelector('[data-finance-lock-year]')?.value || ctx.state.financeLockYear || ctx.state.financeYear);
+      if (!Number.isInteger(year) || year < 1901 || year > 9998) {
+        ctx.toast('Năm phải từ 1901 đến 9998.', true);
+        return true;
+      }
+      ctx.state.financeLockYear = String(year);
+      const closed = (ctx.state.finance.closedYears || []).some((item) => Number(item.year) === year);
+      const nextClosed = !closed;
+      return ctx.dialog(
+        `${nextClosed ? 'Chốt' : 'Mở lại'} sổ năm ${year}?`,
+        nextClosed
+          ? `Sau khi chốt, mọi khoản thu chi thuộc năm ${year}, kể cả nhập Excel và điều chỉnh quỹ, sẽ bị khóa.`
+          : `Sau khi mở lại, người có quyền quản lý thu chi có thể ghi và điều chỉnh các khoản của năm ${year}.`,
+        '',
+        (form) => ctx.submit(form, 'finance-year-close', async () => {
+          await ctx.api.post(ctx.base(`/finance/years/${year}/close`), { closed: nextClosed });
+          await ctx.loadView();
+          ctx.toast(`Đã ${nextClosed ? 'chốt' : 'mở lại'} sổ năm ${year}.`);
+        }, nextClosed ? 'Chốt sổ ngay' : 'Mở lại sổ')
+      );
+    }
     if (a === 'reverse-finance') {
       if (!ctx.requirePermission(ctx.currentClub()?.can_manage_finance, 'Đảo bút toán thu chi')) return true;
       const txId = el.dataset.id;

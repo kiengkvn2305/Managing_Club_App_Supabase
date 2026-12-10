@@ -105,7 +105,7 @@ export function check(result) {
     } else if (msg.includes('not_authenticated')) {
       msg = 'Vui lòng đăng nhập để thực hiện thao tác này.';
     } else if (msg.includes('financial_period_closed')) {
-      msg = 'Kỳ kế toán chứa ngày giao dịch này đã khóa sổ, không thể ghi thêm hoặc đảo giao dịch.';
+      msg = 'Năm chứa ngày giao dịch này đã khóa sổ. Hãy mở lại năm đó trước khi ghi hoặc điều chỉnh thu chi.';
     } else if (msg.includes('invalid_reversal_state')) {
       msg = 'Giao dịch này đã được đảo hoặc không thể đảo bút toán thêm lần nữa.';
     } else if (msg.includes('public_club_not_found') || msg.includes('public_club_not_published')) {

@@ -43,6 +43,13 @@ export function createFinanceService({ supabase, authService }) {
           .order('created_at', { ascending: false })
       ) || [];
 
+    const closedYears = check(
+      await supabase.from('finance_year_closures')
+        .select('year,closed_at,closed_by')
+        .eq('club_id', clubId)
+        .order('year', { ascending: false })
+    ) || [];
+
     const ap = new URLSearchParams({
       page: params.get('adjustment_page') || '1',
     });
@@ -51,6 +58,7 @@ export function createFinanceService({ supabase, authService }) {
       ...result,
       summary: result.summary,
       chart: result.chart,
+      closedYears,
       adjustments: page(
         adjustments
           .filter(
@@ -70,6 +78,16 @@ export function createFinanceService({ supabase, authService }) {
 
   async function handleFinanceRequest(clean, method, data, params, clubId) {
     if (!clubId) return null;
+
+    const financeYear = clean.match(/\/finance\/years\/(\d{4})\/close$/);
+    if (financeYear && method === 'POST') {
+      if (typeof data.closed !== 'boolean') throw new Error('Trạng thái chốt sổ không hợp lệ.');
+      return { data: check(await supabase.rpc('set_finance_year_closed', {
+        p_club_id: clubId,
+        p_year: Number(financeYear[1]),
+        p_closed: data.closed,
+      })) };
+    }
 
     if (clean === `/clubs/${clubId}/finance/summary` && method === 'GET') {
       return {

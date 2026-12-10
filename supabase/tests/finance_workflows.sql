@@ -1,14 +1,13 @@
 -- Runtime transaction tests. Every row is created inside a transaction and rolled back.
 begin;
 create extension if not exists pgtap;
-select plan(17);
+select plan(22);
 
 create temp table finance_test_context (
   user_id uuid,
   club_id bigint,
   team_id bigint,
   player_id bigint,
-  period_id bigint,
   transaction_id bigint,
   dues_id bigint,
   payment_id bigint
@@ -35,8 +34,7 @@ update finance_test_context set player_id=(select id from created);
 insert into public.team_players(club_id,team_id,player_id) select club_id,team_id,player_id from finance_test_context;
 
 select ok(public.can_manage_finance((select club_id from finance_test_context)), 'test owner can manage finance');
-select lives_ok($$select public.create_financial_period((select club_id from finance_test_context),'2099-01-01','2099-01-31')$$, 'period can be created');
-update finance_test_context set period_id=(select id from public.financial_periods where club_id=(select club_id from finance_test_context) and starts_on='2099-01-01');
+select lives_ok($$select public.set_finance_year_closed((select club_id from finance_test_context),2099,false)$$, 'year starts open');
 select lives_ok($$select public.record_finance_transaction((select club_id from finance_test_context),'expense'::public.finance_type,125.50,'2099-01-05','Test expense',null,null,null,null,'00000000-0000-0000-0000-000000000101')$$, 'transaction can be posted');
 update finance_test_context set transaction_id=(select id from public.finance_transactions where club_id=(select club_id from finance_test_context) and idempotency_key='00000000-0000-0000-0000-000000000101');
 select is((select status from public.finance_transactions where id=(select transaction_id from finance_test_context)),'posted','new transaction is posted');
@@ -50,6 +48,11 @@ select is((select status from public.finance_transactions where id=(select trans
 select is((select count(*)::integer from public.finance_transactions where reversal_of_id=(select transaction_id from finance_test_context)),1,'reversal creates one compensating transaction');
 select is((public.finance_ledger_page((select club_id from finance_test_context),null,null,1,20,'day')->'summary'->>'expense'),'0','ledger excludes reversed original from expenses');
 select is((public.finance_ledger_page((select club_id from finance_test_context),null,null,1,20,'day')->'summary'->>'income'),'125.50','ledger includes the posted compensating reversal');
+select lives_ok($$select public.set_finance_year_closed((select club_id from finance_test_context),2099,true)$$, 'year can be closed');
+select throws_ok($$select public.record_finance_transaction((select club_id from finance_test_context),'income'::public.finance_type,10,'2099-05-01','Blocked income')$$, 'P0001', 'financial_period_closed', 'closed year blocks new ledger writes');
+select throws_ok($$update public.finance_transactions set notes='Tamper' where id=(select transaction_id from finance_test_context)$$, 'P0001', 'financial_period_closed', 'closed year blocks edits to existing ledger entries');
+select lives_ok($$select public.set_finance_year_closed((select club_id from finance_test_context),2099,false)$$, 'year can be reopened');
+select lives_ok($$select public.record_finance_transaction((select club_id from finance_test_context),'income'::public.finance_type,10,'2099-05-01','Allowed after reopen')$$, 'reopening permits ledger writes again');
 with created as (
   insert into public.team_dues_entries(club_id,team_id,player_id,month,status,amount,created_by)
   select club_id,team_id,player_id,'2100-01-01','unpaid',100,'00000000-0000-0000-0000-000000000099' from finance_test_context returning id

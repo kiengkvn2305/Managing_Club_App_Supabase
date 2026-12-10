@@ -14,8 +14,8 @@ select is((select relrowsecurity::text from pg_class where oid='public.finance_t
 select ok(to_regprocedure('public.record_finance_transaction(bigint,public.finance_type,numeric,date,text,text,text,text,text,uuid)') is not null, 'finance RPC exists');
 select ok(to_regprocedure('public.record_player_dues(bigint,bigint,date,integer,text)') is not null, 'dues RPC exists');
 select ok(to_regprocedure('public.record_inventory_movement(bigint,bigint,text,integer,text)') is not null, 'inventory RPC exists');
-select ok(to_regprocedure('public.create_financial_period(bigint,date,date)') is not null, 'financial period RPC exists');
-select ok(to_regprocedure('public.close_financial_period(bigint,bigint)') is not null, 'close period RPC exists');
+select ok(to_regclass('public.finance_year_closures') is not null, 'finance year closures table exists');
+select ok(to_regprocedure('public.set_finance_year_closed(bigint,integer,boolean)') is not null, 'close and reopen year RPC exists');
 select ok(to_regprocedure('public.request_finance_approval(bigint,bigint)') is not null, 'approval request RPC exists');
 select ok(to_regprocedure('public.decide_finance_approval(bigint,bigint,text,text)') is not null, 'approval decision RPC exists');
 select ok(to_regprocedure('public.reverse_finance_transaction(bigint,bigint,text,uuid)') is not null, 'reversal RPC exists');

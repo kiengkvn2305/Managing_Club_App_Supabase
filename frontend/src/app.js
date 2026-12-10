@@ -23,6 +23,7 @@ import {
   isCoOwnerOrOwner,
   validate,
   formatDate,
+  formatVietnamDateTime,
   validDate,
   formatVietnamClock,
   vietnamToday,
@@ -755,6 +756,7 @@ async function loadView() {
           const d = vietnamCalendarDate();
           s.financeMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
           s.financeYear = String(d.getFullYear());
+          s.financeLockYear = s.financeYear;
           s.financeFrom = `${s.financeMonth}-01`;
           s.financeTo = `${s.financeMonth}-${String(new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()).padStart(2, '0')}`;
         }
@@ -1419,7 +1421,36 @@ root.addEventListener('change', (event) => {
     form.querySelector('[data-finance-month]').hidden =
       event.target.value !== 'month';
     form.querySelector('[data-finance-year]').hidden =
-      event.target.value !== 'year';
+      event.target.value === 'month';
+    form.querySelector('[data-finance-range]').hidden =
+      event.target.value !== 'range';
+    return;
+  }
+
+  if (event.target.matches('[data-finance-lock-year]')) {
+    const year = Number(event.target.value);
+    if (Number.isInteger(year) && year >= 1901 && year <= 9998) {
+      s.financeLockYear = String(year);
+      const panel = event.target.closest('.finance-close-panel');
+      const closure = (s.finance.closedYears || []).find((item) => Number(item.year) === year);
+      const badge = panel?.querySelector('.badge');
+      if (badge) {
+        badge.textContent = `Năm ${year}: ${closure ? 'Đã chốt' : 'Đang mở'}`;
+        badge.classList.toggle('injured', Boolean(closure));
+        badge.classList.toggle('active', !closure);
+      }
+      const button = panel?.querySelector('[data-action="toggle-finance-year"]');
+      if (button) {
+        button.textContent = closure ? 'Mở lại sổ' : 'Chốt sổ ngay';
+        button.classList.toggle('secondary', Boolean(closure));
+      }
+      const timestamp = panel?.querySelector('[data-finance-closed-at]');
+      if (timestamp) {
+        timestamp.textContent = closure ? `Chốt lúc ${formatVietnamDateTime(closure.closed_at)}` : '';
+        timestamp.hidden = !closure;
+      }
+    } else toast('Năm phải từ 1901 đến 9998.', true);
+    return;
   }
 
   if (event.target.closest('[data-form="dues-filter"]') && event.target.matches('select')) {
@@ -1510,18 +1541,24 @@ root.addEventListener('submit', (event) => {
   if (kind === 'finance-filter') {
     const data = values(form);
     if (
-      !/^\d{4}-\d{2}$/.test(data.month) ||
+      !['month', 'year', 'range'].includes(data.period) ||
+      (data.period === 'month' && !/^\d{4}-\d{2}$/.test(data.month)) ||
       !/^\d{4}$/.test(data.year) ||
       Number(data.year) < 1901 ||
-      Number(data.year) > 9998
+      Number(data.year) > 9998 ||
+      (data.period === 'range' && (!/^\d+$/.test(data.years) || Number(data.years) < 2 || Number(data.years) > 10 || Number(data.year) - Number(data.years) + 1 < 1901))
     ) {
-      toast('Hãy chọn tháng và năm hợp lệ.', true);
+      toast('Hãy chọn năm hợp lệ và khoảng từ 2 đến 10 năm.', true);
       return;
     }
     s.financePeriod = data.period;
     s.financeMonth = data.month;
     s.financeYear = data.year;
-    if (data.period === 'year') {
+    s.financeYears = data.years;
+    if (data.period === 'range') {
+      s.financeFrom = `${Number(data.year) - Number(data.years) + 1}-01-01`;
+      s.financeTo = `${data.year}-12-31`;
+    } else if (data.period === 'year') {
       s.financeFrom = `${data.year}-01-01`;
       s.financeTo = `${data.year}-12-31`;
     } else {

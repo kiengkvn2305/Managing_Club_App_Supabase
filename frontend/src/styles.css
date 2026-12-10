@@ -2574,7 +2574,11 @@ input[type="radio"],
   overflow-x: auto;
   padding: 6px 0 2px;
 }
-[data-finance-month][hidden], [data-finance-year][hidden] { display: none; }
+.finance-close-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 12px 18px; }
+.finance-close-controls label { display: grid; gap: 6px; font-size: 13px; }
+.finance-close-controls input { width: 120px; }
+.finance-close-controls .badge { align-self: center; }
+[data-finance-month][hidden], [data-finance-year][hidden], [data-finance-range][hidden] { display: none; }
 .finance-chart-header {
   display: flex;
   align-items: center;
@@ -2591,28 +2595,6 @@ input[type="radio"],
   gap: 8px;
   margin: 0;
 }
-.legend-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 11px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--subtle);
-  font-size: 12px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.legend-chip .swatch {
-  width: 9px;
-  height: 9px;
-  border-radius: 3px;
-  display: inline-block;
-}
-.legend-chip.income .swatch { background: #10b981; }
-.legend-chip.expense .swatch { background: #f97316; }
-.legend-chip.net.positive strong { color: var(--green); }
-.legend-chip.net.negative strong { color: var(--danger); }
 .finance-chart-meta {
   font-size: 11.5px;
   color: var(--muted);
@@ -2631,59 +2613,17 @@ input[type="radio"],
 .finance-chart-grid {
   stroke: var(--chart-grid);
   stroke-width: 1;
-  stroke-dasharray: 4 5;
-}
-.finance-chart-grid.baseline {
   stroke-dasharray: none;
-  stroke-width: 1.4;
 }
 .finance-axis-text {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   fill: var(--muted);
 }
-.finance-axis-caption {
-  font-size: 11px;
-  font-weight: 600;
-  fill: var(--muted);
-}
 .finance-tick-text {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   fill: var(--muted);
-}
-.finance-tick-text.active {
-  font-weight: 750;
-  fill: var(--ink);
-}
-.finance-zero-tick {
-  stroke: var(--chart-grid);
-  stroke-width: 1.5;
-}
-.finance-slot-hit {
-  fill: transparent;
-  transition: fill 0.14s ease;
-}
-.finance-bar-group:hover .finance-slot-hit {
-  fill: rgba(44, 229, 155, 0.06);
-}
-.finance-bar {
-  transition: opacity 0.15s ease, filter 0.15s ease;
-}
-.finance-bar.income {
-  fill: url(#fin-grad-income);
-}
-.finance-bar.expense {
-  fill: url(#fin-grad-expense);
-}
-.finance-bar-group:hover .finance-bar {
-  filter: brightness(1.12);
-}
-.finance-peak-label {
-  font-size: 10.5px;
-  font-weight: 800;
-  fill: var(--green);
-  font-variant-numeric: tabular-nums;
 }
 .finance-chart-details {
   margin-top: 14px;
@@ -2697,6 +2637,13 @@ input[type="radio"],
   color: var(--green);
   margin-bottom: 10px;
 }
+.finance-series { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; }
+.finance-series i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; }
+.finance-series.income i { background: #4779c8; }
+.finance-series.expense i { background: #9b6873; }
+.finance-series-line { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.finance-series-line.income { stroke: #4779c8; }
+.finance-series-line.expense { stroke: #9b6873; }
 
 /* Attendance, Captain & Member Picker Styling */
 [hidden],
