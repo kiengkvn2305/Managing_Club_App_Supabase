@@ -320,7 +320,7 @@ export async function buildFinanceTemplateWorkbook() {
   for (const row of [
     ['Cột', 'Quy tắc nhập Sổ thu chi'],
     ['THÁNG', 'Không bắt buộc (ví dụ: 09/2026 hoặc 9). Dòng ghi "VD" sẽ tự động được bỏ qua.'],
-    ['Ngày', 'Bắt buộc; định dạng dd/mm/yyyy (ví dụ: 05/09/2026). Không thuộc kỳ kế toán đã khóa sổ.'],
+    ['Ngày', 'Bắt buộc; định dạng dd/mm/yyyy (ví dụ: 05/09/2026).'],
     ['Loại', 'Ghi "Thu" hoặc "Chi". Hỗ trợ cả file bảng kê 7 cột (Nội dung chi / Người chi) không có cột Loại.'],
     ['Nội dung', 'Bắt buộc; mô tả khoản thu hoặc khoản chi.'],
     ['Danh mục', 'Không bắt buộc (ví dụ: Sân tập, Nước uống, Áo đấu, Đóng quỹ...).'],

@@ -732,7 +732,7 @@ describe('7. Sổ thu chi, So sánh kỳ trước, Đảo bút toán & Khóa k�
     const html = financePage();
     assert.match(html, /20\/11\/2026/);
     assert.match(html, /data-action="reverse-finance"/);
-    assert.match(html, /data-action="manage-finance-periods"/);
+    assert.doesNotMatch(html, /data-action="manage-finance-periods"/);
   });
 
   test('BUG-13: SQL finance_ledger_page & finance-service phải tính summary.change thật thay vì hardcode null', () => {

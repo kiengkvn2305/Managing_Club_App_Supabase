@@ -179,7 +179,7 @@ test('notifications and recruitment promotion RPCs wire cleanly', async () => {
   assert.ok(rpcCalls.some((c) => c.fn === 'mark_club_notifications_read'));
 });
 
-test('financePage renders reversal controls for posted entries and period lock button', () => {
+test('financePage renders reversal controls for posted entries and omits period lock button', () => {
   state.clubId = 1;
   state.clubs = [
     {
@@ -206,7 +206,7 @@ test('financePage renders reversal controls for posted entries and period lock b
   };
 
   const html = financePage();
-  assert.match(html, /data-action="manage-finance-periods"/);
+  assert.doesNotMatch(html, /data-action="manage-finance-periods"/);
   assert.match(html, /data-action="reverse-finance" data-id="10"/);
   assert.doesNotMatch(html, /data-action="reverse-finance" data-id="11"/);
   assert.doesNotMatch(html, /data-action="reverse-finance" data-id="12"/);

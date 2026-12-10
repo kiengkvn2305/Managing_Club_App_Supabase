@@ -25,8 +25,6 @@ import { createRecruitmentService } from './services/recruitment-service.js';
 // supabase.rpc("correct_team_dues"
 // supabase.rpc("record_inventory_movement"
 // supabase.rpc("finance_summary"
-// supabase.rpc("create_financial_period"
-// supabase.rpc("close_financial_period"
 // supabase.rpc("request_finance_approval"
 // supabase.rpc("decide_finance_approval"
 // supabase.rpc("reverse_finance_transaction"

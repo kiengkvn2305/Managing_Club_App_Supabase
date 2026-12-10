@@ -74,7 +74,7 @@ test('financial workflow RPCs cover periods, approvals, reversals and partial pa
   assert.match(financeWorkflow, /paid_amount numeric\(20,2\)/);
   assert.match(financeWorkflow, /create or replace function public\.finance_summary/);
   assert.match(financeWorkflow, /assert_financial_period_open/);
-  for (const rpc of ['finance_summary', 'create_financial_period', 'close_financial_period', 'request_finance_approval', 'decide_finance_approval', 'reverse_finance_transaction', 'post_finance_payment']) {
+  for (const rpc of ['finance_summary', 'request_finance_approval', 'decide_finance_approval', 'reverse_finance_transaction', 'post_finance_payment']) {
     assert.match(frontend, new RegExp(`rpc\\("${rpc}"`));
   }
 });

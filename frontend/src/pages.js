@@ -189,7 +189,7 @@ function roadmap() {
     [
       'Tài chính & Đóng quỹ',
       'ĐÃ HOÀN THIỆN',
-      'Sổ thu chi qua RPC giao dịch bảo mật, đảo bút toán đối ứng, khóa kỳ kế toán, biểu đồ cột đôi dòng tiền ròng, chi dự kiến hằng tháng, đóng quỹ, phí duy trì và xuất Excel.',
+      'Sổ thu chi qua RPC giao dịch bảo mật, đảo bút toán đối ứng, biểu đồ cột đôi dòng tiền ròng, chi dự kiến hằng tháng, đóng quỹ, phí duy trì và nhập/xuất Excel.',
       '#finance',
       'Sổ thu chi',
     ],

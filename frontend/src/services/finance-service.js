@@ -83,42 +83,6 @@ export function createFinanceService({ supabase, authService }) {
       };
     }
 
-    if (clean === `/clubs/${clubId}/finance/periods` && method === 'GET') {
-      const rows =
-        check(
-          await supabase
-            .from('financial_periods')
-            .select('*')
-            .eq('club_id', clubId)
-            .order('starts_on', { ascending: false })
-        ) || [];
-      return { data: rows };
-    }
-
-    if (clean === `/clubs/${clubId}/finance/periods` && method === 'POST') {
-      return {
-        data: check(
-          await supabase.rpc('create_financial_period', {
-            p_club_id: clubId,
-            p_starts_on: data.starts_on,
-            p_ends_on: data.ends_on,
-          })
-        ),
-      };
-    }
-
-    const financePeriod = clean.match(/\/finance\/periods\/(\d+)\/close$/);
-    if (financePeriod && method === 'POST') {
-      return {
-        data: check(
-          await supabase.rpc('close_financial_period', {
-            p_club_id: clubId,
-            p_period_id: Number(financePeriod[1]),
-          })
-        ),
-      };
-    }
-
     const financeApproval = clean.match(
       /\/finance\/transactions\/(\d+)\/approval$/
     );
