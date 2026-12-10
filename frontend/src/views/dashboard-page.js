@@ -20,7 +20,7 @@ export function dashboardPage() {
     ['Tổng thành viên', d.members_count, 'users'],
     ['Đang hoạt động', d.active_members_count, 'check'],
     ['Đội bóng', d.teams_count, 'layers'],
-    ['Ban quản lý', d.managers_count, 'shield'],
+    ['Số lượng tài khoản hiện có', d.managers_count, 'shield'],
   ];
 
   const checks = [

@@ -13,17 +13,18 @@ test('dashboardPage renders cleanly with 0 members without throwing currentRole 
   });
   const html = dashboardPage();
   assert.match(html, /Đội hình đang chờ bạn/);
+  assert.match(html, /Số lượng tài khoản hiện có/);
   assert.match(html, /data-action="new-member"/);
 });
 
-test('dashboard metrics count player profiles, active profiles and manager memberships separately', () => {
+test('dashboard metrics count player profiles, active profiles and active club accounts separately', () => {
   assert.deepEqual(
     dashboardMetrics({
       players: [{ status: 'active' }, { status: 'inactive' }, { status: 'active' }],
       managerMemberships: [{ role: 'owner', status: 'active' }, { role: 'member', status: 'active' }, { role: 'treasurer', status: 'inactive' }],
       teamsCount: 3,
     }),
-    { members_count: 3, active_members_count: 2, teams_count: 3, managers_count: 1 },
+    { members_count: 3, active_members_count: 2, teams_count: 3, managers_count: 2 },
   );
 });
 

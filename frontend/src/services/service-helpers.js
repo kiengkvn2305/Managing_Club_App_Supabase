@@ -144,7 +144,7 @@ export function dashboardMetrics({
     active_members_count: players.filter((player) => player.status === 'active').length,
     teams_count: Number(teamsCount) || 0,
     managers_count: managerMemberships.filter(
-      (membership) => membership.status === 'active' && membership.role !== 'member'
+      (membership) => membership.status === 'active'
     ).length,
   };
 }
