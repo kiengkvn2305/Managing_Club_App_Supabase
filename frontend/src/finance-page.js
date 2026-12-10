@@ -50,9 +50,10 @@ export function financePage() {
       <div>
         <div class="eyebrow">KHÔNG GIAN CÂU LẠC BỘ</div>
         <h1>Sổ thu chi CLB</h1>
-        <p>Theo dõi dòng tiền và số dư của câu lạc bộ.</p>
+        <p>Theo dõi dòng tiền và số dư của câu lạc bộ.${closure ? ` <span class="badge injured" style="margin-left:6px;vertical-align:middle;">Năm ${e(lockYear)}: Đã khóa sổ (${e(formatVietnamDateTime(closure.closed_at))})</span>` : ''}</p>
       </div>
       <div class="page-actions">
+        ${currentClub()?.can_manage_finance ? button('toggle-finance-year', closure ? `Mở khóa sổ ${lockYear}` : 'Khóa sổ', 'shield', 'secondary') : ''}
         ${button('export-finance', 'Xuất Excel', 'arrow', 'secondary')}
         ${currentClub()?.can_manage_finance ? button('import-finance', 'Nhập Excel', 'plus', 'secondary') : ''}
         ${currentClub()?.can_manage_finance ? button('new-finance', 'Ghi thu chi') : ''}
@@ -79,16 +80,6 @@ export function financePage() {
         </label>
         <button class="button secondary">Xem</button>
       </form>
-    </section>
-
-    <section class="panel finance-close-panel">
-      <div class="panel-head"><div><h2>Chốt sổ theo năm</h2><p>Khóa các khoản thu chi của cả năm, kể cả nhập Excel và điều chỉnh quỹ. Người quản lý thu chi có thể mở lại.</p></div></div>
-      <div class="panel-body finance-close-controls">
-        <label>Năm cần chốt hoặc mở lại <input type="number" data-finance-lock-year min="1901" max="9998" step="1" value="${e(lockYear)}"></label>
-        <span class="badge ${closure ? 'injured' : 'active'}">Năm ${e(lockYear)}: ${closure ? 'Đã chốt' : 'Đang mở'}</span>
-        <small data-finance-closed-at ${closure ? '' : 'hidden'}>${closure ? `Chốt lúc ${e(formatVietnamDateTime(closure.closed_at))}` : ''}</small>
-        ${currentClub()?.can_manage_finance ? `<button type="button" class="button ${closure ? 'secondary' : ''}" data-action="toggle-finance-year">${closure ? 'Mở lại sổ' : 'Chốt sổ ngay'}</button>` : ''}
-      </div>
     </section>
 
     <div class="stats-grid">

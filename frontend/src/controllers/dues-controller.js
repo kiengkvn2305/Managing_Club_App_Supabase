@@ -1,6 +1,7 @@
 import { formatMonth } from '../utils.js';
-import { downloadDuesTemplate, parseDuesImport } from '../spreadsheets.js';
+import { downloadDuesTemplate, parseDuesImport, exportDues } from '../spreadsheets.js';
 import { monthYearControl } from '../components/ui.js';
+import { summarizeMemberDues, getFilteredDuesRows } from '../dues-page.js';
 
 export function createDuesController(ctx) {
   async function handleAction(a, el) {
@@ -9,14 +10,13 @@ export function createDuesController(ctx) {
       const person = ctx.state.dues.find(
         (x) => String(x.player_id) === el.dataset.id
       );
-      const team = person?.teams.find(
-        (x) => String(x.team_id) === el.dataset.team
-      );
-      if (!person || !team) return true;
+      if (!person) return true;
+      const summary = summarizeMemberDues(person);
+      const dueAmount = summary.unpaidAmount > 0 ? summary.unpaidAmount : summary.totalAmount;
 
       return ctx.dialog(
         'Ghi quỹ tháng',
-        `${ctx.e(person.name)} · Đội ${ctx.e(team.name)} · Tháng ${ctx.e(formatMonth(ctx.state.duesMonth))} · ${ctx.e(ctx.number(team.amount))} đ. Chỉ ghi nhận riêng cho đội này, không ảnh hưởng các đội khác.`,
+        `${ctx.e(person.name)} · ${ctx.e(summary.teamNames || 'Thành viên CLB')} · Tháng ${ctx.e(formatMonth(ctx.state.duesMonth))} · Tổng cần thu: ${ctx.e(ctx.number(dueAmount))} đ${summary.breakdown ? ` (${ctx.e(summary.breakdown)})` : ''}. Ghi nhận gộp cho toàn bộ đội tham gia trong tháng.`,
         ctx.select('status', 'Hình thức', [
           ['paid', 'Đã đóng'],
           ['exempt', 'Miễn đóng'],
@@ -34,7 +34,7 @@ export function createDuesController(ctx) {
           ctx.submit(form, 'dues', async (data) => {
             await ctx.api.post(ctx.base('/dues'), {
               player_id: person.player_id,
-              team_id: team.team_id,
+              team_id: null,
               month: ctx.state.duesMonth,
               months: data.months,
               status: data.status,
@@ -42,7 +42,7 @@ export function createDuesController(ctx) {
                 form.dataset.idempotencyKey || (form.dataset.idempotencyKey = crypto.randomUUID()),
             });
             await ctx.loadView();
-            ctx.toast(`Đã ghi quỹ cho đội ${team.name}.`);
+            ctx.toast(`Đã ghi quỹ cho ${person.name}.`);
           })
       );
     }
@@ -52,18 +52,15 @@ export function createDuesController(ctx) {
       const person = ctx.state.dues.find(
         (x) => String(x.player_id) === el.dataset.id
       );
-      const team = person?.teams.find(
-        (x) => String(x.team_id) === el.dataset.team
-      );
-      if (!person || !team) return true;
-
-      const old = ['paid', 'exempt'].includes(team.status)
-        ? team.status
+      if (!person) return true;
+      const summary = summarizeMemberDues(person);
+      const old = ['paid', 'exempt'].includes(summary.status)
+        ? summary.status
         : 'unpaid';
 
       return ctx.dialog(
         'Sửa trạng thái đóng quỹ',
-        `${ctx.e(person.name)} · ${ctx.e(team.name)} · Tháng ${ctx.e(formatMonth(ctx.state.duesMonth))} · ${ctx.e(ctx.number(team.amount))} đ. Sổ thu chi sẽ được điều chỉnh tương ứng; thay đổi này có lưu lý do.`,
+        `${ctx.e(person.name)} · ${ctx.e(summary.teamNames || 'Thành viên CLB')} · Tháng ${ctx.e(formatMonth(ctx.state.duesMonth))} · Tổng quỹ tháng: ${ctx.e(ctx.number(summary.totalAmount))} đ${summary.breakdown ? ` (${ctx.e(summary.breakdown)})` : ''}. Sổ thu chi sẽ được điều chỉnh tương ứng; thay đổi này có lưu lý do.`,
         ctx.select(
           'status',
           'Trạng thái đúng',
@@ -78,9 +75,7 @@ export function createDuesController(ctx) {
           ctx.submit(form, 'dues-correction', async (data) => {
             await ctx.api.patch(ctx.base('/dues'), {
               player_id: person.player_id,
-              team_id: team.team_id,
               month: ctx.state.duesMonth,
-              expected_status: old,
               status: data.status,
               reason: data.reason,
             });
@@ -100,12 +95,9 @@ export function createDuesController(ctx) {
       const date = ctx.vietnamCalendarDate();
       const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 
-      const activeTeamId = el.dataset.team || ctx.state.teamRosterId || null;
-      const activeTeam = ctx.state.teams.find((t) => String(t.id) === String(activeTeamId));
-
       return ctx.dialog(
         'Ghi quỹ thành viên',
-        `${ctx.e(person.full_name)}${activeTeam ? ` · Đội ${ctx.e(activeTeam.name)}` : ''}. Chỉ ghi nhận riêng cho đội đã chọn.`,
+        `${ctx.e(person.full_name)}. Ghi nhận gộp cho các đội thành viên tham gia.`,
         ctx.field('month', 'Tháng bắt đầu', month, 'month', true) +
           ctx.select('status', 'Hình thức', [
             ['paid', 'Đã đóng'],
@@ -118,7 +110,7 @@ export function createDuesController(ctx) {
           ctx.submit(form, 'dues', async (data) => {
             await ctx.api.post(ctx.base('/dues'), {
               player_id: person.id,
-              team_id: activeTeamId ? Number(activeTeamId) : null,
+              team_id: null,
               month: data.month,
               months: data.months,
               status: data.status,
@@ -157,11 +149,19 @@ export function createDuesController(ctx) {
       );
     }
 
+    if (a === 'export-dues') {
+      if (!ctx.requirePermission(ctx.currentClub()?.can_view_finance, 'Xuất Excel đóng quỹ')) return true;
+      const rows = getFilteredDuesRows(ctx.state.dues);
+      await exportDues(rows, ctx.state.duesMonth);
+      ctx.toast('Đã xuất file Excel đóng quỹ.');
+      return true;
+    }
+
     if (a === 'import-dues') {
       if (!ctx.requirePermission(ctx.currentClub()?.can_manage_finance, 'Nhập Excel đóng quỹ')) return true;
       const info =
         `<div class="lineup-editor">` +
-        `<p>Hỗ trợ file <strong>.xlsx</strong> (tối đa 500 dòng, 5 MB). Ghi đóng hoặc miễn quỹ riêng theo từng đội và <strong>tự động tạo bút toán Thu trong Sổ thu chi</strong> kèm đầy đủ Ngày, Danh mục, Người thu / nộp và Ghi chú / Chứng từ. Dòng ví dụ <strong>VD</strong> được tự động bỏ qua.</p>` +
+        `<p>Hỗ trợ file <strong>.xlsx</strong> (tối đa 500 dòng, 5 MB). Tự động gộp các đội của thành viên trong tháng và <strong>tạo bút toán Thu trong Sổ thu chi</strong> kèm đầy đủ Ngày, Danh mục, Người thu / nộp và Ghi chú / Chứng từ. Dòng ví dụ <strong>VD</strong> được tự động bỏ qua.</p>` +
         `<div style="margin-bottom:0.75rem;"><button type="button" class="button secondary" data-download-dues-template>Tải mẫu Excel Đóng quỹ</button></div>` +
         `<div class="field"><label for="dues-import-file">File Đóng quỹ (.xlsx)</label><input id="dues-import-file" type="file" name="dues_file" accept=".xlsx" required></div>` +
         `</div>`;

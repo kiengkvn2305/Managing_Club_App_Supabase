@@ -4,27 +4,52 @@ import { downloadFinanceTemplate, parseFinanceImport } from '../spreadsheets.js'
 export function createFinanceController(ctx) {
   async function handleAction(a, el) {
     if (a === 'toggle-finance-year') {
-      if (!ctx.requirePermission(ctx.currentClub()?.can_manage_finance, 'Chốt hoặc mở lại sổ thu chi')) return true;
-      const year = Number(el.closest('.finance-close-panel')?.querySelector('[data-finance-lock-year]')?.value || ctx.state.financeLockYear || ctx.state.financeYear);
-      if (!Number.isInteger(year) || year < 1901 || year > 9998) {
-        ctx.toast('Năm phải từ 1901 đến 9998.', true);
-        return true;
-      }
-      ctx.state.financeLockYear = String(year);
-      const closed = (ctx.state.finance.closedYears || []).some((item) => Number(item.year) === year);
-      const nextClosed = !closed;
-      return ctx.dialog(
-        `${nextClosed ? 'Chốt' : 'Mở lại'} sổ năm ${year}?`,
-        nextClosed
-          ? `Sau khi chốt, mọi khoản thu chi thuộc năm ${year}, kể cả nhập Excel và điều chỉnh quỹ, sẽ bị khóa.`
-          : `Sau khi mở lại, người có quyền quản lý thu chi có thể ghi và điều chỉnh các khoản của năm ${year}.`,
-        '',
-        (form) => ctx.submit(form, 'finance-year-close', async () => {
-          await ctx.api.post(ctx.base(`/finance/years/${year}/close`), { closed: nextClosed });
-          await ctx.loadView();
-          ctx.toast(`Đã ${nextClosed ? 'chốt' : 'mở lại'} sổ năm ${year}.`);
-        }, nextClosed ? 'Chốt sổ ngay' : 'Mở lại sổ')
+      if (!ctx.requirePermission(ctx.currentClub()?.can_manage_finance, 'Khóa hoặc mở lại sổ thu chi')) return true;
+      const defaultYear = Number(ctx.state.financeLockYear || ctx.state.financeYear || ctx.vietnamToday().slice(0, 4));
+      const closedList = (ctx.state.finance.closedYears || []).map((x) => Number(x.year)).sort((x, y) => y - x);
+      const statusHint = closedList.length
+        ? `<p style="margin-bottom:0.75rem;font-size:0.9rem;">Các năm đang khóa sổ: <strong>${closedList.join(', ')}</strong> (chọn lại năm đã khóa để mở khóa).</p>`
+        : '<p class="muted" style="margin-bottom:0.75rem;font-size:0.9rem;">Hiện chưa có năm nào bị khóa sổ.</p>';
+
+      const modal = ctx.dialog(
+        'Khóa sổ / Mở khóa sổ theo năm',
+        'Khi khóa sổ một năm, mọi khoản thu chi thuộc năm đó (kể cả nhập Excel và điều chỉnh quỹ) sẽ được bảo vệ. Bạn có thể mở khóa lại bất cứ lúc nào.',
+        statusHint +
+          ctx
+            .field('year', 'Năm cần khóa hoặc mở khóa sổ', defaultYear, 'number', true)
+            .replace('min="0" max="999"', 'min="1901" max="9998"'),
+        (form) =>
+          ctx.submit(
+            form,
+            'finance-year-close',
+            async (data) => {
+              const year = Number(data.year);
+              if (!Number.isInteger(year) || year < 1901 || year > 9998) {
+                throw new Error('Năm phải từ 1901 đến 9998.');
+              }
+              ctx.state.financeLockYear = String(year);
+              const isClosed = (ctx.state.finance.closedYears || []).some((item) => Number(item.year) === year);
+              const nextClosed = !isClosed;
+              await ctx.api.post(ctx.base(`/finance/years/${year}/close`), { closed: nextClosed });
+              await ctx.loadView();
+              ctx.toast(`Đã ${nextClosed ? 'khóa' : 'mở khóa'} sổ năm ${year}.`);
+            },
+            'Xác nhận'
+          ),
+        'Xác nhận'
       );
+
+      const yearInput = modal.querySelector('[name="year"]');
+      const submitBtn = modal.querySelector('[type="submit"]');
+      const syncBtnLabel = () => {
+        const y = Number(yearInput?.value);
+        if (!submitBtn || !Number.isInteger(y)) return;
+        const closed = (ctx.state.finance.closedYears || []).some((item) => Number(item.year) === y);
+        submitBtn.textContent = closed ? `Mở khóa sổ năm ${y}` : `Khóa sổ năm ${y}`;
+      };
+      yearInput?.addEventListener('input', syncBtnLabel);
+      syncBtnLabel();
+      return modal;
     }
     if (a === 'reverse-finance') {
       if (!ctx.requirePermission(ctx.currentClub()?.can_manage_finance, 'Đảo bút toán thu chi')) return true;

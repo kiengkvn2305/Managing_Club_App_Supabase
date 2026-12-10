@@ -499,7 +499,7 @@ export async function buildDuesTemplateWorkbook(teams = [], defaultMonth = '') {
     ['Ngày', 'Ngày thực thu dd/mm/yyyy (ví dụ: 05/09/2026) để ghi vào Sổ thu chi. Để trống sẽ lấy ngày hôm nay.'],
     ['Thành viên', 'Họ và tên thành viên trong danh sách Thành viên CLB (hoặc khớp chính xác qua cột Email).'],
     ['Email', 'Không bắt buộc; nên điền nếu CLB có 2 thành viên trùng họ tên.'],
-    ['Đội', `Tên đội bóng cần ghi đóng quỹ${teamNames ? ` (Đội hiện có: ${teamNames})` : ''}. Nếu thành viên chỉ thuộc 1 đội có thể để trống.`],
+    ['Đội', `Không bắt buộc; để trống hệ thống tự động gộp tất cả các đội mà thành viên tham gia${teamNames ? ` (${teamNames})` : ''}.`],
     ['Hình thức', 'Ghi "Đã đóng" (mặc định nếu để trống) hoặc "Miễn đóng".'],
     ['Số tháng', 'Số tháng liên tiếp tính từ cột THÁNG (1–24, mặc định là 1).'],
     ['Số tiền (VNĐ)', 'Không bắt buộc; để trống hệ thống tự lấy đúng mức quỹ đội / phí duy trì đã cài đặt, hoặc điền số tiền thực thu.'],
@@ -652,4 +652,77 @@ export async function parseDuesImport(file, { defaultMonth = '', today = '' } = 
     throw new Error('File chưa có dòng đóng quỹ hợp lệ (ngoài dòng ví dụ VD).');
   }
   return rows;
+}
+
+export async function buildDuesExportWorkbook(rows = [], month = '') {
+  const book = await workbook();
+  const sheet = book.addWorksheet('Dong quy');
+  const monthLabel = formatMonth(month) || month || '';
+  const statusMap = {
+    paid: 'Đã đóng',
+    exempt: 'Miễn đóng',
+    debt: 'Chưa đóng',
+    unpaid: 'Chưa đóng',
+    pending: 'Chưa đến kỳ',
+    none: 'Không thu',
+  };
+
+  sheet.addRow([
+    'Tháng',
+    'Thành viên',
+    'Ngày sinh',
+    'Email',
+    'Đội tham gia',
+    'Chi tiết mức quỹ',
+    'Số tiền tháng phải đóng (VNĐ)',
+    'Trạng thái',
+    'Ghi chú',
+  ]);
+  const headerRow = sheet.getRow(1);
+  headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16324F' } };
+
+  let totalDue = 0;
+  let totalPaid = 0;
+  let totalRemaining = 0;
+
+  for (const r of rows) {
+    const person = r.person || r;
+    const totalAmount = Number(r.totalAmount ?? person.total ?? 0);
+    const paidAmount = Number(r.paidAmount ?? (r.status === 'paid' ? totalAmount : 0));
+    const unpaidAmount = Number(r.unpaidAmount ?? (r.status === 'debt' ? totalAmount : 0));
+    totalDue += totalAmount;
+    totalPaid += paidAmount;
+    totalRemaining += unpaidAmount;
+
+    sheet.addRow([
+      sanitizeCell(monthLabel),
+      sanitizeCell(person.name || person.full_name || ''),
+      formatDate(person.date_of_birth),
+      sanitizeCell(person.email || ''),
+      sanitizeCell(r.teamNames || (person.teams || []).map((t) => t.name).join(' + ')),
+      sanitizeCell(r.breakdown || (r.isMaintenance ? 'Phí duy trì' : '')),
+      totalAmount,
+      statusMap[r.status] || r.status || 'Chưa đóng',
+      sanitizeCell(person.notes || ''),
+    ]);
+  }
+
+  sheet.addRow([]);
+  sheet.addRow(['Tổng số thành viên', rows.length]);
+  sheet.addRow(['Tổng tiền quỹ trong tháng', totalDue]);
+  sheet.addRow(['Tổng đã thu', totalPaid]);
+  sheet.addRow(['Tổng còn phải thu', totalRemaining]);
+
+  [14, 28, 15, 26, 30, 36, 26, 16, 30].forEach((w, idx) => {
+    sheet.getColumn(idx + 1).width = w;
+  });
+  sheet.autoFilter = { from: 'A1', to: 'I1' };
+  return book;
+}
+
+export async function exportDues(rows = [], month = '') {
+  const book = await buildDuesExportWorkbook(rows, month);
+  const safeMonth = String(month || '').replace(/[^0-9-]/g, '') || 'clb';
+  await download(book, `dong-quy-${safeMonth}.xlsx`);
 }

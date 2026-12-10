@@ -549,11 +549,14 @@ export function createRosterController(ctx) {
       if (!team) return true;
       return ctx.dialog(
         'Xóa đội bóng?',
-        `Xóa ${ctx.e(team.name)} sẽ xóa các đội hình trận đấu của đội. Hồ sơ cầu thủ được giữ lại nhưng không còn thuộc đội này.`,
+        `Xóa ${ctx.e(team.name)} sẽ gỡ toàn bộ danh sách đội, lịch tập, cấu hình quỹ đội và đội hình chiến thuật của đội này. Hồ sơ thành viên CLB và Sổ thu chi vẫn được giữ nguyên.`,
         '',
         (form) =>
           ctx.submit(form, 'delete', async () => {
             await ctx.api.delete(ctx.base(`/teams/${team.id}`));
+            if (String(ctx.state.teamRosterId || '') === String(team.id)) {
+              ctx.state.teamRosterId = null;
+            }
             await ctx.loadView();
             ctx.toast('Đã xóa đội bóng.');
           }),

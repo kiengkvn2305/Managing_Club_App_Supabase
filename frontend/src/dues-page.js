@@ -3,6 +3,93 @@ import { state as s, currentClub } from './state.js';
 import { escapeHtml as e, number, compareVietnameseNames, matchesSearch } from './utils.js';
 import { empty, button } from './components/ui.js';
 
+export const DUES_STATUS_LABELS = {
+  paid: 'Đã đóng',
+  exempt: 'Miễn đóng',
+  debt: 'Chưa đóng',
+  unpaid: 'Chưa đóng',
+  pending: 'Chưa đến kỳ',
+  none: 'Không thu',
+};
+
+export function summarizeMemberDues(person) {
+  const teams = Array.isArray(person?.teams) ? person.teams : [];
+  const totalAmount = teams.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+  const unpaidTeams = teams.filter((t) => !['paid', 'exempt'].includes(t.status));
+  const unpaidAmount = unpaidTeams.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+  const paidAmount = teams
+    .filter((t) => t.status === 'paid')
+    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+  let status = 'debt';
+  if (teams.length > 0 && teams.every((t) => t.status === 'exempt')) {
+    status = 'exempt';
+  } else if (teams.length > 0 && unpaidTeams.length === 0) {
+    status = 'paid';
+  } else if (teams.length > 0 && teams.every((t) => t.status === 'none')) {
+    status = 'none';
+  }
+
+  const teamNames = teams.map((t) => t.name).filter(Boolean).join(' + ');
+  const breakdown =
+    teams.length > 1
+      ? teams.map((t) => `${t.name}: ${number(t.amount || 0)} đ`).join(' + ')
+      : '';
+  const debtMonths = teams.reduce((max, t) => Math.max(max, Number(t.debt_months || 0)), 0);
+  const debtTotal = teams.reduce(
+    (sum, t) => sum + Number(t.debt_total ?? t.cumulative_debt ?? 0),
+    0
+  );
+  const isMaintenance = person?.status === 'inactive' || teams.some((t) => t.is_maintenance);
+  const partialPaid = status === 'debt' && paidAmount > 0 && unpaidAmount > 0;
+
+  return {
+    person,
+    teams,
+    teamNames,
+    breakdown,
+    totalAmount,
+    unpaidAmount,
+    paidAmount,
+    status,
+    partialPaid,
+    debtMonths,
+    debtTotal,
+    isMaintenance,
+  };
+}
+
+export function getFilteredDuesRows(duesList = s.dues) {
+  const search = (s.duesSearch || '').trim();
+  return (duesList || [])
+    .filter((person) => Array.isArray(person?.teams) && person.teams.length > 0)
+    .map(summarizeMemberDues)
+    .filter((row) => {
+      const { person } = row;
+      const matchSearch =
+        !search ||
+        [
+          person.name,
+          person.notes,
+          person.email,
+          person.date_of_birth,
+          formatDate(person.date_of_birth),
+          row.teamNames,
+        ].some((x) => matchesSearch(x, search));
+      const matchStatus =
+        !s.duesStatus ||
+        (s.duesStatus === 'debt' || s.duesStatus === 'unpaid'
+          ? ['debt', 'unpaid'].includes(row.status)
+          : row.status === s.duesStatus);
+      return matchSearch && matchStatus;
+    })
+    .sort(
+      (a, b) =>
+        (s.duesDirection === 'desc' ? -1 : 1) *
+        compareVietnameseNames(a.person.name, b.person.name)
+    );
+}
+
 export function duesPage() {
   if (!currentClub()?.can_view_finance) {
     return `
@@ -19,39 +106,7 @@ export function duesPage() {
     `;
   }
 
-  const labels = {
-    paid: 'Đã đóng',
-    exempt: 'Miễn đóng',
-    debt: 'Chưa đóng',
-    unpaid: 'Chưa đóng',
-    pending: 'Chưa đến kỳ',
-    none: 'Không thu',
-  };
-
-  const search = (s.duesSearch || '').trim();
-  const rows = s.dues
-    .flatMap((person) => person.teams.map((team) => ({ person, team })))
-    .filter(({ person, team }) => {
-      const matchSearch =
-        !search ||
-        [person.name, person.notes, person.email, person.date_of_birth, formatDate(person.date_of_birth)].some((x) =>
-          matchesSearch(x, search)
-        );
-      const matchTeam = !s.duesTeam || String(team.team_id) === s.duesTeam;
-      const matchStatus =
-        !s.duesStatus ||
-        (s.duesStatus === 'debt' || s.duesStatus === 'unpaid'
-          ? ['debt', 'unpaid'].includes(team.status)
-          : team.status === s.duesStatus);
-      return matchSearch && matchTeam && matchStatus;
-    })
-    .sort(
-      (a, b) =>
-        (s.duesDirection === 'desc' ? -1 : 1) *
-          compareVietnameseNames(a.person.name, b.person.name) ||
-        a.team.name.localeCompare(b.team.name, 'vi')
-    );
-
+  const rows = getFilteredDuesRows();
   const club = currentClub();
   const maintenanceFee = club?.maintenance_fee ?? 50000;
 
@@ -60,13 +115,13 @@ export function duesPage() {
       <div>
         <div class="eyebrow">KHÔNG GIAN CÂU LẠC BỘ</div>
         <h1>Đóng quỹ</h1>
-        <p>Theo dõi, ghi đóng và điều chỉnh quỹ từng đội theo tháng. Phí duy trì (thành viên tạm ngưng): ${number(maintenanceFee)} đ/tháng.</p>
+        <p>Theo dõi, gộp tổng mức quỹ các đội theo từng thành viên trong tháng. Phí duy trì (thành viên tạm ngưng): ${number(maintenanceFee)} đ/tháng.</p>
       </div>
-      ${
-        club?.can_manage_finance
-          ? `<div class="page-actions">${button('import-dues', 'Nhập Excel', 'plus', 'secondary')}${button('maintenance-fee-settings', 'Cài đặt phí duy trì', 'shield', 'secondary')}</div>`
-          : ''
-      }
+      <div class="page-actions">
+        ${button('export-dues', 'Xuất Excel', 'arrow', 'secondary')}
+        ${club?.can_manage_finance ? button('import-dues', 'Nhập Excel', 'plus', 'secondary') : ''}
+        ${club?.can_manage_finance ? button('maintenance-fee-settings', 'Cài đặt phí duy trì', 'shield', 'secondary') : ''}
+      </div>
     </div>
     <section class="panel">
       <form class="filters" data-form="dues-filter">
@@ -74,7 +129,7 @@ export function duesPage() {
           <input type="month" name="month" required value="${e(s.duesMonth)}">
         </label>
         <label>Tìm thành viên
-          <input type="search" name="q" value="${e(s.duesSearch)}" placeholder="Tên hoặc ghi chú">
+          <input type="search" name="q" value="${e(s.duesSearch)}" placeholder="Tên, đội hoặc ghi chú">
         </label>
         <label>Sắp xếp
           <select name="direction">
@@ -82,16 +137,10 @@ export function duesPage() {
             <option value="desc" ${s.duesDirection === 'desc' ? 'selected' : ''}>Tên Z–A</option>
           </select>
         </label>
-        <label>Đội
-          <select name="team_id">
-            <option value="">Tất cả đội</option>
-            ${s.teams.map((t) => `<option value="${t.id}" ${String(t.id) === s.duesTeam ? 'selected' : ''}>${e(t.name)}</option>`).join('')}
-          </select>
-        </label>
         <label>Trạng thái
           <select name="status">
             <option value="">Tất cả</option>
-            ${Object.entries(labels)
+            ${Object.entries(DUES_STATUS_LABELS)
               .filter(([v]) => v !== 'unpaid')
               .map(([v, label]) => `<option value="${v}" ${s.duesStatus === v ? 'selected' : ''}>${label}</option>`)
               .join('')}
@@ -109,8 +158,8 @@ export function duesPage() {
                     <th>Thành viên</th>
                     <th>Ngày sinh</th>
                     <th>Email</th>
-                    <th>Đội</th>
-                    <th class="text-right">Quỹ đội</th>
+                    <th>Đội tham gia</th>
+                    <th class="text-right">Số tiền tháng phải đóng</th>
                     <th class="text-center">Trạng thái</th>
                     <th class="text-right">Nợ lũy kế đến nay</th>
                     <th>Thao tác</th>
@@ -119,43 +168,55 @@ export function duesPage() {
                 <tbody>
                   ${rows
                     .map(
-                      ({ person, team }) => `
+                      (row) => `
                     <tr>
                       <td>
-                        <strong>${e(person.name)}</strong>
+                        <strong>${e(row.person.name)}</strong>
                         ${
-                          person.status === 'inactive' || team.is_maintenance
+                          row.isMaintenance
                             ? `<span class="badge inactive" style="margin-left:4px;font-size:10px;vertical-align:middle;">Tạm ngưng</span>`
                             : ''
                         }
                       </td>
-                      <td class="tabular-nums">${e(formatDate(person.date_of_birth) || '—')}</td>
-                      <td>${e(person.email || '—')}</td>
+                      <td class="tabular-nums">${e(formatDate(row.person.date_of_birth) || '—')}</td>
+                      <td>${e(row.person.email || '—')}</td>
                       <td>
-                        ${e(team.name)}
+                        ${e(row.teamNames || '—')}
                         ${
-                          person.status === 'inactive' || team.is_maintenance
+                          row.isMaintenance
                             ? `<div class="field-help" style="font-size:11px;color:var(--text-muted);">(Phí duy trì)</div>`
                             : ''
                         }
                       </td>
-                      <td class="text-right tabular-nums font-bold">${number(team.amount)} đ</td>
+                      <td class="text-right tabular-nums">
+                        <strong class="font-bold">${number(row.totalAmount)} đ</strong>
+                        ${
+                          row.breakdown
+                            ? `<div class="field-help" style="font-size:11px;color:var(--text-muted);">${e(row.breakdown)}</div>`
+                            : ''
+                        }
+                      </td>
                       <td class="text-center">
-                        <span class="dues-status ${['debt', 'unpaid'].includes(team.status) ? 'owing' : ['paid', 'exempt'].includes(team.status) ? 'settled' : ''}">
-                          ${e(labels[team.status] || team.status)}
+                        <span class="dues-status ${['debt', 'unpaid'].includes(row.status) ? 'owing' : ['paid', 'exempt'].includes(row.status) ? 'settled' : ''}">
+                          ${e(DUES_STATUS_LABELS[row.status] || row.status)}
                         </span>
+                        ${
+                          row.partialPaid
+                            ? `<div class="field-help" style="font-size:11px;color:var(--text-muted);">Còn thiếu ${number(row.unpaidAmount)} đ</div>`
+                            : ''
+                        }
                       </td>
                       <td class="text-right tabular-nums">
                         ${
-                          team.debt_months
-                            ? `<span class="dues-status owing">${number(team.debt_months)} tháng · ${number(team.debt_total)} đ</span>`
+                          row.debtMonths || row.debtTotal > 0
+                            ? `<span class="dues-status owing">${row.debtMonths ? `${number(row.debtMonths)} tháng · ` : ''}${number(row.debtTotal)} đ</span>`
                             : '—'
                         }
                       </td>
                       <td>
                         ${
-                          currentClub()?.can_manage_finance && team.amount > 0
-                            ? `<div class="team-actions"><button class="text-button" data-action="correct-dues" data-id="${person.player_id}" data-team="${team.team_id}">Sửa trạng thái</button><button class="text-button" data-action="record-dues" data-id="${person.player_id}" data-team="${team.team_id}">Ghi đóng / miễn</button></div>`
+                          club?.can_manage_finance && (row.totalAmount > 0 || row.teams.length > 0)
+                            ? `<div class="team-actions"><button class="text-button" data-action="correct-dues" data-id="${row.person.player_id}">Sửa trạng thái</button>${row.status === 'debt' && row.unpaidAmount > 0 ? `<button class="text-button" data-action="record-dues" data-id="${row.person.player_id}">Ghi đóng / miễn</button>` : ''}</div>`
                             : '—'
                         }
                       </td>

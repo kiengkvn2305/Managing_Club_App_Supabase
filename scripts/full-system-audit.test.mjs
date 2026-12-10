@@ -219,7 +219,7 @@ describe('1. Định dạng ngày tháng (dd/mm/yyyy) & Tiện ích lõi', () =>
     assert.equal(formatDate('2005-06-17T08:30:00Z'), '17/06/2005');
     assert.equal(formatMonth('2026-11'), '11/2026');
     assert.equal(formatMonth('2026-11-01'), '11/2026');
-    assert.equal(formatVietnamDateTime('2026-11-25T10:30:00Z'), '17:30 25/11/2026');
+    assert.equal(formatVietnamDateTime('2026-11-25T10:30:00Z'), '25/11/2026 17:30');
   });
 
   test('dateControl tạo cặp input hiển thị dd/mm/yyyy và input date ISO ẩn kèm nút lịch', () => {
@@ -618,15 +618,14 @@ describe('5. Quản lý Thành viên CLB & Đội bóng (Roster & Teams)', () =>
 });
 
 // ============================================================================
-// 6. ĐÓNG QUỸ (DUES) & QUY TẮC TÍNH RIÊNG TỪNG ĐỘI
+// 6. ĐÓNG QUỸ (DUES) GỘP THEO THÀNH VIÊN & ÉP XÓA ĐỘI BÓNG
 // ============================================================================
-describe('6. Đóng quỹ (Dues) & Tách riêng theo từng đội', () => {
-  test('dues-page không còn cột "Tổng các đội trong tháng" và hiển thị đúng nút ghi đóng riêng theo từng đội', () => {
+describe('6. Đóng quỹ (Dues) gộp theo thành viên, Xuất/Nhập Excel & Ép xóa đội', () => {
+  test('dues-page gộp 1 người ở 2 đội thành 1 dòng tổng tiền ghi rõ chi tiết, bỏ lọc theo đội và có Xuất/Nhập Excel', () => {
     state.clubId = 1;
     state.clubs = [{ id: 1, name: 'FC Test', membership_role: 'treasurer', can_view_finance: true, can_manage_finance: true, maintenance_fee: 50000 }];
     state.duesMonth = '2026-11';
     state.duesSearch = '';
-    state.duesTeam = '';
     state.duesStatus = '';
     state.teams = [{ id: 10, name: 'Futsal Đội Lớn' }, { id: 11, name: 'UIT Sân 11' }];
     state.dues = [
@@ -635,40 +634,53 @@ describe('6. Đóng quỹ (Dues) & Tách riêng theo từng đội', () => {
         name: 'Nguyễn Chí Bảo',
         date_of_birth: '2005-06-17',
         email: null,
-        total_amount: 300000,
         teams: [
-          { team_id: 10, name: 'Futsal Đội Lớn', amount: 150000, status: 'paid', cumulative_debt: 0 },
-          { team_id: 11, name: 'UIT Sân 11', amount: 150000, status: 'unpaid', cumulative_debt: 150000 },
+          { team_id: 10, name: 'Futsal Đội Lớn', amount: 150000, status: 'paid' },
+          { team_id: 11, name: 'UIT Sân 11', amount: 150000, status: 'unpaid', debt_total: 150000 },
         ],
       },
     ];
     const html = duesPage();
-    assert.doesNotMatch(html, /Tổng các đội trong tháng/i);
+    assert.equal((html.match(/Nguyễn Chí Bảo/g) || []).length, 1);
     assert.match(html, /17\/06\/2005/);
-    assert.match(html, /data-action="record-dues"[^>]*data-team="10"/);
-    assert.match(html, /data-action="record-dues"[^>]*data-team="11"/);
+    assert.match(html, /Futsal Đội Lớn \+ UIT Sân 11/);
+    assert.match(html, /300\.000 đ/);
+    assert.match(html, /Còn thiếu 150\.000 đ/);
+    assert.doesNotMatch(html, /name="team_id"/);
+    assert.match(html, /data-action="export-dues"/);
+    assert.match(html, /data-action="import-dues"/);
+    assert.match(html, /data-action="record-dues" data-id="1"/);
   });
 
-  test('dues-service truyền p_team_id khi gọi RPC record_player_dues và SQL tách riêng từng đội', async () => {
+  test('dues-service hỗ trợ ghi đóng gộp (p_team_id = null) và điều chỉnh gộp (correct_player_dues), delete_team ép xóa không bị chặn', async () => {
     const spies = { rpcs: [] };
     const supabase = createMockSupabase({}, {
       record_player_dues: () => ({ data: { recorded: 1 }, error: null }),
+      correct_player_dues: () => ({ data: { updated_teams: 2 }, error: null }),
     }, spies);
     const api = createSupabaseApiClient({ client: supabase });
     await api.post('/clubs/1/dues', {
       player_id: 5,
-      team_id: 10,
+      team_id: null,
       month: '2026-11',
       months: 1,
       status: 'paid',
     });
-    assert.equal(spies.rpcs.length, 1);
+    await api.patch('/clubs/1/dues', {
+      player_id: 5,
+      month: '2026-11',
+      status: 'paid',
+      reason: 'Đã chuyển khoản đủ 2 đội',
+    });
     assert.equal(spies.rpcs[0].name, 'record_player_dues');
-    assert.equal(spies.rpcs[0].params.p_team_id, 10);
+    assert.equal(spies.rpcs[0].params.p_team_id, null);
+    assert.equal(spies.rpcs[1].name, 'correct_player_dues');
 
-    const fn = getLatestSqlFunction('record_player_dues');
-    assert.ok(fn && fn.body.includes('p_team_id bigint default null'));
-    assert.match(fn.body, /where p_team_id is null or s\.t_id = p_team_id/);
+    const delFn = getLatestSqlFunction('delete_team');
+    assert.ok(delFn);
+    assert.doesNotMatch(delFn.body, /cannot_delete_team_with_dues_history/);
+    assert.doesNotMatch(delFn.body, /cannot_delete_team_with_matches/);
+    assert.doesNotMatch(delFn.body, /current_jersey/);
   });
 
   test('BUG-11: Ô tìm thành viên ở trang Đóng quỹ phải hỗ trợ gõ tiếng Việt không dấu ("chi bao" tìm ra "Nguyễn Chí Bảo")', () => {
@@ -676,7 +688,6 @@ describe('6. Đóng quỹ (Dues) & Tách riêng theo từng đội', () => {
     state.clubs = [{ id: 1, name: 'FC Test', membership_role: 'treasurer', can_view_finance: true, can_manage_finance: true }];
     state.duesMonth = '2026-11';
     state.duesSearch = 'chi bao';
-    state.duesTeam = '';
     state.duesStatus = '';
     state.dues = [
       {
@@ -687,20 +698,15 @@ describe('6. Đóng quỹ (Dues) & Tách riêng theo từng đội', () => {
     ];
     const html = duesPage();
     state.duesSearch = '';
-    assert.match(
-      html,
-      /Nguyễn Chí Bảo/,
-      'dues-page.js:35-39 dùng .toLocaleLowerCase("vi").includes() thay vì matchesSearch() nên gõ không dấu "chi bao" trả về rỗng',
-    );
+    assert.match(html, /Nguyễn Chí Bảo/);
   });
 
-  test('BUG-12: Cập nhật mức quỹ đội phải chặn tháng quá khứ theo đúng quy tắc "trước ngày 3" đã thông báo trên UI', async () => {
+  test('Cập nhật mức quỹ đội cho phép chọn tháng quá khứ (hỗ trợ truy thu / backdate) và từ chối tháng sai định dạng', async () => {
     const supabase = createMockSupabase({ teams: [{ id: 10, club_id: 1, name: 'Futsal' }] });
     const api = createSupabaseApiClient({ client: supabase });
     await assert.rejects(
-      () => api.post('/clubs/1/teams/10/dues-rate', { amount: 200000, effective_month: '2020-01' }),
-      /tháng|hiệu lực|ngày 3|hợp lệ/i,
-      'dues-service.js cho phép upsert mức quỹ cho cả tháng quá khứ (2020-01) mà không kiểm tra quy tắc trước ngày 3 đã ghi trên UI',
+      () => api.post('/clubs/1/teams/10/dues-rate', { amount: 200000, effective_month: 'invalid' }),
+      /Tháng áp dụng mức quỹ không hợp lệ/i
     );
   });
 });

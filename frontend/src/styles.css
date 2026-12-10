@@ -720,7 +720,12 @@ textarea {
 }
 .page-actions {
   display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
   gap: 9px;
+}
+.page-actions .button {
+  white-space: nowrap;
 }
 .hero {
   display: flex;

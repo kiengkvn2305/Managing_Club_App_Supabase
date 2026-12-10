@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import { currentAcademicYear, statusLabel } from '../src/utils.js';
-import { duesPage } from '../src/dues-page.js';
+import { parseMembers, buildMembersWorkbook, buildDuesExportWorkbook } from '../src/spreadsheets.js';
+import { duesPage, getFilteredDuesRows } from '../src/dues-page.js';
 import { state } from '../src/state.js';
-import { parseMembers, buildMembersWorkbook } from '../src/spreadsheets.js';
 import { createDuesService } from '../src/services/dues-service.js';
 import { createRosterService } from '../src/services/roster-service.js';
 
@@ -69,8 +69,50 @@ test('duesPage displays maintenance fee settings, amount, and suspended badges',
   assert.match(html, /Trần Bình/);
   assert.match(html, />Tạm ngưng<\/span>/);
   assert.match(html, />\(Phí duy trì\)<\/div>/);
-  assert.doesNotMatch(html, /Tổng các đội trong tháng/);
-  assert.match(html, /data-action="record-dues" data-id="101" data-team="10"/);
+  assert.doesNotMatch(html, /name="team_id"/);
+  assert.match(html, /data-action="export-dues"/);
+  assert.match(html, /data-action="import-dues"/);
+  assert.match(html, /data-action="record-dues" data-id="101"/);
+});
+
+test('duesPage merges a member in 2 teams into 1 row with combined monthly total, breakdown, no team filter, and Excel export', async () => {
+  Object.assign(state, {
+    clubs: [{ id: 1, membership_role: 'treasurer', can_view_finance: true, can_manage_finance: true, maintenance_fee: 50000 }],
+    clubId: 1,
+    duesMonth: '2026-11',
+    duesSearch: '',
+    duesStatus: '',
+    duesDirection: 'asc',
+    teams: [{ id: 10, name: 'Futsal Đội Lớn' }, { id: 11, name: 'UIT Sân 11' }],
+    dues: [
+      {
+        player_id: 1,
+        name: 'Nguyễn Chí Bảo',
+        date_of_birth: '2005-06-17',
+        email: 'bao@uit.edu.vn',
+        status: 'active',
+        teams: [
+          { team_id: 10, name: 'Futsal Đội Lớn', amount: 150000, status: 'debt' },
+          { team_id: 11, name: 'UIT Sân 11', amount: 150000, status: 'debt' },
+        ],
+      },
+    ],
+  });
+
+  const html = duesPage();
+  const rowMatches = html.match(/Nguyễn Chí Bảo/g) || [];
+  assert.equal(rowMatches.length, 1, '1 member in 2 teams must render as exactly 1 merged row');
+  assert.match(html, /Futsal Đội Lớn \+ UIT Sân 11/);
+  assert.match(html, /300\.000 đ/);
+  assert.match(html, /Futsal Đội Lớn: 150\.000 đ \+ UIT Sân 11: 150\.000 đ/);
+  assert.doesNotMatch(html, /name="team_id"/);
+
+  const exportRows = getFilteredDuesRows();
+  const book = await buildDuesExportWorkbook(exportRows, '2026-11');
+  const sheet = book.worksheets[0];
+  assert.equal(sheet.getRow(2).getCell(2).value, 'Nguyễn Chí Bảo');
+  assert.equal(sheet.getRow(2).getCell(5).value, 'Futsal Đội Lớn + UIT Sân 11');
+  assert.equal(sheet.getRow(2).getCell(7).value, 300000);
 });
 
 test('duesService passes p_team_id when recording dues for a specific team', async () => {

@@ -28,8 +28,8 @@ test('finance page shows year-only range and current lock status', () => {
   });
   const html = financePage();
   assert.match(html, /name="years" min="2" max="10"/);
-  assert.match(html, /Năm 2021: Đã chốt/);
-  assert.match(html, /data-action="toggle-finance-year">Mở lại sổ/);
+  assert.match(html, /Năm 2021: Đã khóa sổ/);
+  assert.match(html, /page-actions[\s\S]*data-action="toggle-finance-year"[\s\S]*Mở khóa sổ 2021[\s\S]*data-action="export-finance"[\s\S]*data-action="import-finance"/);
   assert.match(html, /Thu trừ chi trong kỳ/);
 });
 

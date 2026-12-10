@@ -253,14 +253,27 @@ export function createDuesService({ supabase }) {
     }
 
     if (clean.endsWith('/dues') && method === 'PATCH') {
+      if (data.team_id) {
+        return {
+          data: check(
+            await supabase.rpc('correct_team_dues', {
+              p_club_id: clubId,
+              p_team_id: Number(data.team_id),
+              p_player_id: Number(data.player_id),
+              p_month: `${data.month}-01`,
+              p_expected_status: data.expected_status,
+              p_status: data.status,
+              p_reason: data.reason,
+            })
+          ),
+        };
+      }
       return {
         data: check(
-          await supabase.rpc('correct_team_dues', {
+          await supabase.rpc('correct_player_dues', {
             p_club_id: clubId,
-            p_team_id: Number(data.team_id),
             p_player_id: Number(data.player_id),
             p_month: `${data.month}-01`,
-            p_expected_status: data.expected_status,
             p_status: data.status,
             p_reason: data.reason,
           })

@@ -1427,36 +1427,9 @@ root.addEventListener('change', (event) => {
     return;
   }
 
-  if (event.target.matches('[data-finance-lock-year]')) {
-    const year = Number(event.target.value);
-    if (Number.isInteger(year) && year >= 1901 && year <= 9998) {
-      s.financeLockYear = String(year);
-      const panel = event.target.closest('.finance-close-panel');
-      const closure = (s.finance.closedYears || []).find((item) => Number(item.year) === year);
-      const badge = panel?.querySelector('.badge');
-      if (badge) {
-        badge.textContent = `Năm ${year}: ${closure ? 'Đã chốt' : 'Đang mở'}`;
-        badge.classList.toggle('injured', Boolean(closure));
-        badge.classList.toggle('active', !closure);
-      }
-      const button = panel?.querySelector('[data-action="toggle-finance-year"]');
-      if (button) {
-        button.textContent = closure ? 'Mở lại sổ' : 'Chốt sổ ngay';
-        button.classList.toggle('secondary', Boolean(closure));
-      }
-      const timestamp = panel?.querySelector('[data-finance-closed-at]');
-      if (timestamp) {
-        timestamp.textContent = closure ? `Chốt lúc ${formatVietnamDateTime(closure.closed_at)}` : '';
-        timestamp.hidden = !closure;
-      }
-    } else toast('Năm phải từ 1901 đến 9998.', true);
-    return;
-  }
-
   if (event.target.closest('[data-form="dues-filter"]') && event.target.matches('select')) {
     const data = values(event.target.closest('form'));
     s.duesDirection = data.direction || 'asc';
-    s.duesTeam = data.team_id || '';
     s.duesStatus = data.status || '';
     render();
     return;
@@ -1577,7 +1550,6 @@ root.addEventListener('submit', (event) => {
     s.duesMonth = data.month;
     s.duesSearch = data.q || '';
     s.duesDirection = data.direction || 'asc';
-    s.duesTeam = data.team_id || '';
     s.duesStatus = data.status || '';
     loadView();
     return;
