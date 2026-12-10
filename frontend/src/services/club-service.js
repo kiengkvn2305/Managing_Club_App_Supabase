@@ -626,6 +626,7 @@ export function createClubService({ supabase, authService }) {
             p_role: data.role || 'member',
             p_title: data.title || 'Thành viên',
             p_permissions: data.permissions || {},
+            p_add_to_roster: Boolean(data.add_to_roster),
           })
         ),
       };

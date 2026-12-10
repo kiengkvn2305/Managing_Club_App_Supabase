@@ -285,6 +285,7 @@ export function boardPage() {
                       <td>
                         <strong>${e(inv.title || 'Thành viên')}</strong>
                         ${permsCount ? `<br><small class="muted">${permsCount} quyền tùy chỉnh</small>` : ''}
+                        <br><small class="muted">${inv.add_to_roster ? '✓ Thêm vào danh sách thành viên CLB' : 'Tài khoản truy cập'}</small>
                       </td>
                       <td class="tabular-nums">${e(formatDate(String(inv.expires_at || '').slice(0, 10)))}</td>
                       <td class="text-center">${statusBadge}</td>

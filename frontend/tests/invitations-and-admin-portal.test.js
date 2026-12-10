@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TITLE_PRESETS } from '../src/utils.js';
 import { createClubService } from '../src/services/club-service.js';
+import { createRosterService } from '../src/services/roster-service.js';
 import { state } from '../src/state.js';
 import { adminPage } from '../src/views/admin-page.js';
 import { clubPage } from '../src/views/club-page.js';
@@ -591,4 +592,107 @@ test('boardPage sorts board members by title hierarchy, name, and creation order
   const pos4 = html.indexOf('Nguyễn Văn An'); // id 4
   const pos1 = html.indexOf('Phạm Văn Dũng'); // id 1
   assert.ok(pos4 < pos1, 'ID 4 should come before ID 1 in order_desc');
+});
+
+test('invitations default to access-only (add_to_roster=false), support add_to_roster=true, and roster delete uses delete_player_profile RPC without auto-reinserting accounts', async () => {
+  const rpcCalls = [];
+  const deletedImages = [];
+  let insertedPlayer = false;
+
+  const mockSupabase = {
+    rpc: async (fn, args) => {
+      rpcCalls.push({ fn, args });
+      if (fn === 'create_club_invitation') {
+        return {
+          data: {
+            id: 202,
+            club_id: args.p_club_id,
+            invite_code: 'INV-ACC01',
+            title: args.p_title,
+            permissions: args.p_permissions,
+            add_to_roster: args.p_add_to_roster,
+          },
+          error: null,
+        };
+      }
+      if (fn === 'delete_player_profile') {
+        return {
+          data: { id: args.p_player_id, avatar_path: 'players/1/77/avatar.png' },
+          error: null,
+        };
+      }
+      return { data: null, error: null };
+    },
+    from(table) {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        order() {
+          return Promise.resolve({
+            data: table === 'player_profiles' ? [{ id: 10, full_name: 'Cầu thủ A', status: 'active' }] : [],
+            error: null,
+          });
+        },
+        insert() {
+          if (table === 'player_profiles') insertedPlayer = true;
+          return this;
+        },
+      };
+    },
+  };
+
+  const authService = {
+    profile: async () => ({ id: 'owner-1', email: 'owner@club.vn', is_system_admin: false }),
+    deletePrivateImage: async (p) => deletedImages.push(p),
+  };
+
+  const clubService = createClubService({ supabase: mockSupabase, authService });
+  const rosterService = createRosterService({ supabase: mockSupabase, authService, clubService });
+
+  // Default invite without add_to_roster -> access-only (p_add_to_roster = false)
+  await clubService.handleClubRequest(
+    '/clubs/1/invitations',
+    'POST',
+    { role: 'treasurer', title: 'Thủ quỹ', permissions: { can_manage_finance: true } },
+    new URLSearchParams(),
+    1
+  );
+  assert.equal(rpcCalls[0].args.p_add_to_roster, false);
+
+  // Invite with add_to_roster ticked -> p_add_to_roster = true
+  await clubService.handleClubRequest(
+    '/clubs/1/invitations',
+    'POST',
+    { role: 'member', title: 'Thành viên', add_to_roster: true },
+    new URLSearchParams(),
+    1
+  );
+  assert.equal(rpcCalls[1].args.p_add_to_roster, true);
+
+  // Viewing /members must NOT auto-insert club_members accounts into player_profiles
+  const listRes = await rosterService.handleRosterRequest(
+    '/clubs/1/members',
+    'GET',
+    {},
+    new URLSearchParams(),
+    1,
+    { id: 'owner-1', is_system_admin: true }
+  );
+  assert.equal(listRes.data.length, 1);
+  assert.equal(insertedPlayer, false);
+  assert.equal(rpcCalls.some((c) => c.fn === 'sync_missing_club_player_profiles'), false);
+
+  // Deleting a member calls delete_player_profile RPC and removes private avatar
+  await rosterService.handleRosterRequest(
+    '/clubs/1/members/77',
+    'DELETE',
+    {},
+    new URLSearchParams(),
+    1,
+    { id: 'owner-1' }
+  );
+  const delCall = rpcCalls.find((c) => c.fn === 'delete_player_profile');
+  assert.ok(delCall);
+  assert.deepEqual(delCall.args, { p_club_id: 1, p_player_id: 77 });
+  assert.deepEqual(deletedImages, ['players/1/77/avatar.png']);
 });

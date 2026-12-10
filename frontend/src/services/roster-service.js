@@ -136,57 +136,6 @@ export function createRosterService({ supabase, authService }) {
           .order('full_name')
       ) || [];
 
-    // Chỉ tự động đồng bộ club_members -> player_profiles khi người xem có quyền quản lý nhân sự (tránh lỗi 403 RLS với thành viên thường)
-    try {
-      const { data: cMembers } = await supabase
-        .from('club_members')
-        .select('id,user_id,role,title,permissions,profile:profiles(name,email)')
-        .eq('club_id', clubId)
-        .eq('status', 'active');
-
-      const viewerMembership = current?.id
-        ? (cMembers || []).find((m) => m.user_id === current.id)
-        : null;
-      const canAutoSync = Boolean(
-        current?.is_system_admin ||
-          (viewerMembership &&
-            (['owner', 'co_owner', 'general_manager', 'hr_manager', 'sporting_manager'].includes(
-              viewerMembership.role
-            ) ||
-              viewerMembership.permissions?.can_manage_roster === true))
-      );
-
-      if (canAutoSync && cMembers && cMembers.length > 0) {
-        const existingUserIds = new Set(rows.map((r) => r.user_id).filter(Boolean));
-        const existingEmails = new Set(rows.map((r) => r.email?.toLowerCase()).filter(Boolean));
-        const missingMembers = cMembers.filter(
-          (m) =>
-            m.user_id &&
-            !existingUserIds.has(m.user_id) &&
-            !(m.profile?.email && existingEmails.has(m.profile.email.toLowerCase()))
-        );
-
-        if (missingMembers.length > 0 && typeof supabase?.rpc === 'function') {
-          const { data: syncedCount, error: syncErr } = await supabase.rpc(
-            'sync_missing_club_player_profiles',
-            { p_club_id: clubId }
-          );
-          if (!syncErr && Number(syncedCount) > 0) {
-            rows =
-              check(
-                await supabase
-                  .from('player_profiles')
-                  .select(
-                    '*,team_players(team_id,jersey_number,position,team:teams(id,name,format))'
-                  )
-                  .eq('club_id', clubId)
-                  .order('full_name')
-              ) || rows;
-          }
-        }
-      }
-    } catch {}
-
     const q = (params.get('q') || '').trim();
     const teamId = params.get('team_id');
     const status = params.get('status');
@@ -807,6 +756,29 @@ export function createRosterService({ supabase, authService }) {
         return { data: { ...result, avatar_version: result.avatar_path || null } };
       }
       if (method === 'DELETE') {
+        if (typeof supabase?.rpc === 'function') {
+          const rpcRes = await supabase.rpc('delete_player_profile', {
+            p_club_id: clubId,
+            p_player_id: id,
+          });
+          if (rpcRes.error && /delete_player_profile|does not exist|schema cache/i.test(rpcRes.error.message || '')) {
+            check(
+              await supabase
+                .from('player_profiles')
+                .delete()
+                .eq('club_id', clubId)
+                .eq('id', id)
+            );
+          } else {
+            const deleted = check(rpcRes);
+            if (deleted?.avatar_path) {
+              try {
+                await authService.deletePrivateImage(deleted.avatar_path);
+              } catch {}
+            }
+          }
+          return {};
+        }
         check(
           await supabase
             .from('player_profiles')

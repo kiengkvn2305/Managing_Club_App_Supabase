@@ -278,6 +278,13 @@ export function createRosterController(ctx) {
       ctx.field('email', 'Email người nhận (Không bắt buộc nếu tạo mã test)', '', 'email') +
       ctx.select('title_choice', 'Chức vụ dự kiến trao', titleOptions, 'Thành viên') +
       `<div id="f-invite-custom-title-wrap" style="display:none;">${ctx.field('custom_title', 'Tên chức danh tùy chỉnh', '', 'text')}</div>` +
+      `<label class="field" style="margin-top:0.85rem;display:flex;align-items:flex-start;gap:0.65rem;padding:0.75rem 0.9rem;border:1px solid var(--border);border-radius:8px;cursor:pointer;">
+        <input type="checkbox" name="add_to_roster" style="margin-top:0.2rem;">
+        <span>
+          <strong>Thêm vào danh sách thành viên CLB</strong><br>
+          <small class="muted">Tick chọn để tự động tạo hồ sơ trong danh sách Thành viên CLB khi nhận mã. Không tick nếu chỉ cấp tài khoản để đăng nhập và truy cập.</small>
+        </span>
+      </label>` +
       `<fieldset class="field" style="margin-top:1rem;border:1px solid var(--border);padding:1rem;border-radius:8px;">
         <legend style="font-weight:600;padding:0 0.5rem;">Cấp quyền hạn chi tiết (Tự động tick theo chức vụ)</legend>
         <div id="invite-preset-hint" style="margin-bottom:0.75rem;font-size:0.85rem;color:var(--muted);">Chọn chức vụ ở trên để tự động tick quyền mẫu, hoặc tùy chỉnh bên dưới:</div>
@@ -312,6 +319,7 @@ export function createRosterController(ctx) {
             can_manage_attendance: Boolean(form.elements.can_manage_attendance?.checked),
             can_manage_club: Boolean(form.elements.can_manage_club?.checked),
           };
+          const addToRoster = Boolean(form.elements.add_to_roster?.checked);
           let role = 'member';
           if (titleChoice === 'Phó chủ nhiệm CLB') role = 'co_owner';
           else if (titleChoice === 'Thủ quỹ') role = 'treasurer';
@@ -324,6 +332,7 @@ export function createRosterController(ctx) {
               role,
               title,
               permissions,
+              add_to_roster: addToRoster,
             })
           ).data;
         }),
@@ -376,7 +385,7 @@ export function createRosterController(ctx) {
             <div style="font-size:2rem;font-weight:700;letter-spacing:2px;color:var(--primary,#0066cc);padding:0.75rem;background:var(--surface,#f5f5f5);border:2px dashed var(--border,#ccc);border-radius:8px;user-select:all;margin-bottom:1rem;">
               ${ctx.e(code)}
             </div>
-            <p style="margin-bottom:1rem;color:var(--text);">Chức vụ: <strong>${ctx.e(created.title || 'Thành viên')}</strong>${permsList.length ? `<br><small class="muted">Quyền được cấp: ${ctx.e(permsList.join(', '))}</small>` : ''}</p>
+            <p style="margin-bottom:1rem;color:var(--text);">Chức vụ: <strong>${ctx.e(created.title || 'Thành viên')}</strong>${permsList.length ? `<br><small class="muted">Quyền được cấp: ${ctx.e(permsList.join(', '))}</small>` : ''}<br><small class="muted">${created.add_to_roster ? '✓ Có thêm vào danh sách Thành viên CLB' : 'Chỉ cấp tài khoản truy cập (không thêm vào danh sách Thành viên CLB)'}</small></p>
             <div class="field" style="text-align:left;margin-bottom:1rem;">
               <label>Liên kết nhận lời mời trực tiếp:</label>
               <input type="text" readonly value="${ctx.e(link)}" style="width:100%;" onclick="this.select()">

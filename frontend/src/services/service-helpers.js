@@ -84,7 +84,7 @@ export function check(result) {
       msg = 'Chủ nhiệm không thể tự rời câu lạc bộ. Vui lòng chuyển quyền Chủ nhiệm trước hoặc thực hiện xóa CLB.';
     } else if (msg.includes('cannot_remove_owner')) {
       msg = 'Chủ nhiệm không thể bị xóa khỏi câu lạc bộ. Vui lòng chuyển quyền Chủ nhiệm trước.';
-    } else if (msg.includes('member_not_found')) {
+    } else if (msg.includes('member_not_found') || msg.includes('player_profile_not_found')) {
       msg = 'Không tìm thấy thành viên trong câu lạc bộ.';
     } else if (msg.includes('stale_dues_status')) {
       msg = 'Trạng thái đóng quỹ đã bị thay đổi bởi người khác. Vui lòng tải lại trang.';
