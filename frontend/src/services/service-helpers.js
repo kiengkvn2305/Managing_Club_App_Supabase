@@ -86,6 +86,18 @@ export function check(result) {
       msg = 'Chủ nhiệm không thể bị xóa khỏi câu lạc bộ. Vui lòng chuyển quyền Chủ nhiệm trước.';
     } else if (msg.includes('member_not_found') || msg.includes('player_profile_not_found')) {
       msg = 'Không tìm thấy thành viên trong câu lạc bộ.';
+    } else if (msg.includes('team_not_found')) {
+      msg = 'Không tìm thấy đội bóng. Vui lòng tải lại trang.';
+    } else if (msg.includes('invalid_manager_membership')) {
+      msg = 'Người quản lý đã chọn không còn là thành viên hoạt động của CLB. Vui lòng tải lại trang.';
+    } else if (msg.includes('invalid_team_name') || msg.includes('invalid_team_format')) {
+      msg = 'Tên đội bóng hoặc loại sân không hợp lệ.';
+    } else if (msg.includes('invalid_dues_effective_month')) {
+      msg = 'Tháng áp dụng mức quỹ không hợp lệ. Vui lòng chọn tháng được phép từ ngày hiện tại.';
+    } else if (msg.includes('invalid_dues_rate')) {
+      msg = 'Mức quỹ đội hoặc tháng áp dụng không hợp lệ.';
+    } else if (result.error.code === '23505' && msg.includes('teams_club_id_name_key')) {
+      msg = 'Tên đội bóng này đã được sử dụng trong CLB.';
     } else if (msg.includes('stale_dues_status')) {
       msg = 'Trạng thái đóng quỹ đã bị thay đổi bởi người khác. Vui lòng tải lại trang.';
     } else if (msg.includes('invalid_correction')) {

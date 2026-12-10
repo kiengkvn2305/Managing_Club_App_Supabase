@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(5);
+select plan(13);
 
 create temp table manager_test_context (
   owner_id uuid,
@@ -40,6 +40,29 @@ select is((select count(*)::integer from public.team_managers where club_id=(sel
 select is((select membership_id from public.team_managers where club_id=(select club_id from manager_test_context) and team_id=(select team_id from manager_test_context)),(select member_membership_id from manager_test_context),'the selected membership is linked');
 select lives_ok($$select public.sync_team_managers((select club_id from manager_test_context),(select team_id from manager_test_context),'{}'::bigint[])$$, 'manager can clear team managers');
 select is((select count(*)::integer from public.team_managers where club_id=(select club_id from manager_test_context) and team_id=(select team_id from manager_test_context)),0,'clearing managers removes only the team links');
+
+select lives_ok($$select public.save_team_details(
+  (select club_id from manager_test_context), (select team_id from manager_test_context),
+  'Manager Updated', '7', array[(select member_membership_id from manager_test_context)]::bigint[],
+  100, '2100-01-01')$$, 'team details save together');
+select is((select name from public.teams where id=(select team_id from manager_test_context)),
+  'Manager Updated', 'team name was updated');
+select is((select count(*)::integer from public.team_managers where team_id=(select team_id from manager_test_context)),
+  1, 'manager was updated in the same save');
+select is((select amount from public.team_dues_rates where team_id=(select team_id from manager_test_context) and effective_month='2100-01-01'),
+  100::numeric, 'dues rate was updated in the same save');
+select throws_ok($$select public.save_team_details(
+  (select club_id from manager_test_context), (select team_id from manager_test_context),
+  'Should Not Persist', null, array[-1]::bigint[])$$,
+  'P0001', 'invalid_manager_membership', 'invalid manager rejects entire save');
+select is((select name from public.teams where id=(select team_id from manager_test_context)),
+  'Manager Updated', 'team name is unchanged after manager error');
+select throws_ok($$select public.save_team_details(
+  (select club_id from manager_test_context), (select team_id from manager_test_context),
+  'Should Not Persist', null, null, 200, '2000-01-01')$$,
+  'P0001', 'invalid_dues_effective_month', 'invalid dues month rejects entire save');
+select is((select name from public.teams where id=(select team_id from manager_test_context)),
+  'Manager Updated', 'team name is unchanged after dues error');
 
 select * from finish();
 rollback;

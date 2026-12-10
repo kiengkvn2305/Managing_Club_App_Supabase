@@ -6,18 +6,14 @@ import {
   latestTeamDuesRate,
   SupabaseApiError,
 } from './service-helpers.js';
-import { compareVietnameseNames, matchesSearch, vietnamToday, formatMonth } from '../utils.js';
+import { compareVietnameseNames, matchesSearch, vietnamToday, formatMonth, earliestDuesMonth } from '../utils.js';
 
 function assertValidDuesEffectiveMonth(rawMonth) {
   const monthStr = String(rawMonth || '').slice(0, 7);
   if (!/^\d{4}-\d{2}$/.test(monthStr)) {
     throw new SupabaseApiError('Tháng áp dụng mức quỹ không hợp lệ.', 422);
   }
-  const todayStr = vietnamToday();
-  const [curYear, curMonth, curDay] = todayStr.split('-').map(Number);
-  const minYear = curDay < 3 ? curYear : curMonth === 12 ? curYear + 1 : curYear;
-  const minMonth = curDay < 3 ? curMonth : curMonth === 12 ? 1 : curMonth + 1;
-  const earliest = `${minYear}-${String(minMonth).padStart(2, '0')}`;
+  const earliest = earliestDuesMonth();
   if (monthStr < earliest) {
     throw new SupabaseApiError(
       `Tháng áp dụng không hợp lệ. Theo quy định trước ngày 3, mức quỹ mới chỉ có hiệu lực sớm nhất từ tháng ${formatMonth(earliest)}.`,
@@ -380,54 +376,28 @@ export function createRosterService({ supabase, authService }) {
     const team = clean.match(/\/teams\/(\d+)$/);
     if (team && method === 'PATCH') {
       const teamId = Number(team[1]);
-      const patch = {
-        ...(data.name !== undefined ? { name: data.name } : {}),
-        ...(data.format !== undefined ? { format: data.format } : {}),
-        ...(data.captain_id !== undefined ? { captain_id: numeric(data.captain_id) } : {}),
-      };
-      const row = Object.keys(patch).length
-        ? check(
-            await supabase
-              .from('teams')
-              .update(patch)
-              .eq('club_id', clubId)
-              .eq('id', teamId)
-              .select()
-              .single()
-          )
-        : check(
-            await supabase
-              .from('teams')
-              .select('*')
-              .eq('club_id', clubId)
-              .eq('id', teamId)
-              .single()
-          );
-
-      if (data.membership_ids !== undefined) {
-        check(
-          await supabase.rpc('sync_team_managers', {
-            p_club_id: clubId,
-            p_team_id: teamId,
-            p_membership_ids: (data.membership_ids || []).map(Number),
-          })
-        );
-      }
+      let effectiveMonth = null;
       if (data.dues_amount !== undefined) {
-        const effectiveMonth = assertValidDuesEffectiveMonth(data.dues_month);
-        check(
-          await supabase.from('team_dues_rates').upsert(
-            {
-              club_id: clubId,
-              team_id: teamId,
-              effective_month: effectiveMonth,
-              amount: Number(data.dues_amount),
-            },
-            { onConflict: 'team_id,effective_month' }
-          )
-        );
+        effectiveMonth = assertValidDuesEffectiveMonth(data.dues_month);
+        const amount = Number(data.dues_amount);
+        if (!Number.isFinite(amount) || amount < 0 || amount > 1_000_000_000_000) {
+          throw new SupabaseApiError('Mức quỹ đội phải từ 0 đến 1.000.000.000.000 đồng.', 422);
+        }
       }
-      return { data: row };
+      if (data.membership_ids !== undefined && !Array.isArray(data.membership_ids)) {
+        throw new SupabaseApiError('Danh sách người quản lý đội không hợp lệ.', 422);
+      }
+      return { data: check(await supabase.rpc('save_team_details', {
+        p_club_id: clubId,
+        p_team_id: teamId,
+        p_name: data.name === undefined ? null : data.name,
+        p_format: data.format === undefined ? null : data.format,
+        p_membership_ids: data.membership_ids === undefined ? null : data.membership_ids.map(Number),
+        p_dues_amount: data.dues_amount === undefined ? null : Number(data.dues_amount),
+        p_dues_month: effectiveMonth,
+        p_captain_id: data.captain_id === undefined ? null : numeric(data.captain_id),
+        p_update_captain: data.captain_id !== undefined,
+      })) };
     }
 
     if (team && method === 'DELETE') {
