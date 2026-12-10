@@ -5,7 +5,7 @@ import { financePage } from '../src/finance-page.js';
 import { createFinanceService } from '../src/services/finance-service.js';
 import { state } from '../src/state.js';
 
-test('multi-year finance chart groups monthly values into quarters with plain lines', () => {
+test('finance chart renders accessible paired column bars across multi-year quarters, months, and days', () => {
   const html = financeChart([
     { period: '2021-01', type: 'income', total: 10 },
     { period: '2021-02', type: 'income', total: 20 },
@@ -16,8 +16,10 @@ test('multi-year finance chart groups monthly values into quarters with plain li
   assert.match(html, /Q4\/2022/);
   assert.match(html, /Thu: <strong>38 đ<\/strong>/);
   assert.match(html, /Chi: <strong>4 đ<\/strong>/);
-  assert.match(html, /finance-series-line income/);
-  assert.doesNotMatch(html, /linearGradient|finance-bar/);
+  assert.match(html, /Chênh lệch: <strong[^>]*>\+34 đ<\/strong>/);
+  assert.match(html, /class="finance-bar income"/);
+  assert.match(html, /class="finance-bar expense"/);
+  assert.doesNotMatch(html, /finance-series-line/);
 });
 
 test('finance page shows year-only range and current lock status', () => {

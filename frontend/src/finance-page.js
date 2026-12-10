@@ -107,7 +107,7 @@ export function financePage() {
       <div class="panel-head">
         <div>
           <h2>Biến động thu chi</h2>
-          <p>${s.financePeriod === 'range' ? 'Theo từng quý trong các năm đã chọn' : s.financePeriod === 'year' ? 'Theo từng tháng trong năm' : 'Theo từng ngày trong tháng'} · Đường thu và chi, đơn vị đồng.</p>
+          <p>${s.financePeriod === 'range' ? 'Theo từng quý trong các năm đã chọn' : s.financePeriod === 'year' ? 'Theo từng tháng trong năm' : 'Theo từng ngày trong tháng'} · Biểu đồ cột so sánh trực quan Thu và Chi (đơn vị: đồng).</p>
         </div>
       </div>
       <div class="panel-body">
