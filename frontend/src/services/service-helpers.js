@@ -93,7 +93,7 @@ export function check(result) {
     } else if (msg.includes('invalid_team_name') || msg.includes('invalid_team_format')) {
       msg = 'Tên đội bóng hoặc loại sân không hợp lệ.';
     } else if (msg.includes('invalid_dues_effective_month')) {
-      msg = 'Tháng áp dụng mức quỹ không hợp lệ. Vui lòng chọn tháng được phép từ ngày hiện tại.';
+      msg = 'Tháng áp dụng mức quỹ không hợp lệ.';
     } else if (msg.includes('invalid_dues_rate')) {
       msg = 'Mức quỹ đội hoặc tháng áp dụng không hợp lệ.';
     } else if (result.error.code === '23505' && msg.includes('teams_club_id_name_key')) {

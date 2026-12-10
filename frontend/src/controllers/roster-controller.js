@@ -6,7 +6,7 @@ import {
 } from '../spreadsheets.js';
 import { reviewImport } from '../import-review.js';
 import { avatar, imageUrl } from '../images.js';
-import { currentAcademicYear, TITLE_PRESETS, footLabel as formatFootLabel, statusLabel, matchesSearch, isCoOwnerOrOwner, formatMonth, earliestDuesMonth } from '../utils.js';
+import { currentAcademicYear, TITLE_PRESETS, footLabel as formatFootLabel, statusLabel, matchesSearch, isCoOwnerOrOwner, formatMonth } from '../utils.js';
 
 export function createRosterController(ctx) {
   function editMember(member = { status: 'active' }) {
@@ -156,7 +156,7 @@ export function createRosterController(ctx) {
       </fieldset>
     `;
 
-    const month = earliestDuesMonth();
+    const month = ctx.vietnamToday().slice(0, 7);
     const duesInfo = team.monthly_dues
       ? `<p>Mức quỹ gần nhất: ${ctx.e(Number(team.monthly_dues.amount).toLocaleString('vi-VN'))} đ/tháng, từ ${ctx.e(formatMonth(team.monthly_dues.effective_month))}.</p>`
       : '<p>Đội chưa thiết lập mức quỹ.</p>';
@@ -170,12 +170,12 @@ export function createRosterController(ctx) {
             'number'
           )
           .replace('min="0" max="999"', 'min="0" max="1000000000000"') +
-        ctx.field('dues_month', 'Tháng áp dụng đề xuất', month, 'month')
+        ctx.field('dues_month', 'Tháng bắt đầu áp dụng', month, 'month')
       : '';
 
     const modal = ctx.dialog(
       'Chỉnh sửa đội bóng',
-      'Người quản lý đội có thể là bất kỳ thành viên nào trong CLB (được chọn nhiều người quản lý). Mức quỹ mới áp dụng sớm nhất trong tháng này nếu chỉnh trước ngày 3; từ ngày 3 áp dụng sớm nhất tháng sau.',
+      'Người quản lý đội có thể là bất kỳ thành viên nào trong CLB. Có thể chọn tháng đã qua cho mức quỹ; khoản đã đóng và giao dịch thu chi đã ghi vẫn giữ nguyên.',
       ctx.field('name', 'Tên đội bóng', team.name, 'text', true) +
         ctx.select(
           'format',

@@ -156,10 +156,9 @@ export function vietnamToday(date = new Date()) {
   const get = (type) => parts.find((part) => part.type === type).value;
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
-export function earliestDuesMonth(today = vietnamToday()) {
-  const [year, month, day] = today.split('-').map(Number);
-  const first = new Date(Date.UTC(year, month - 1 + (day >= 3 ? 1 : 0), 1));
-  return `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, '0')}`;
+export function monthStart(value) {
+  const match = String(value || '').match(/^(\d{4})-(0[1-9]|1[0-2])(?:-01)?$/);
+  return match && Number(match[1]) > 0 ? `${match[1]}-${match[2]}-01` : null;
 }
 export function formatVietnamDateTime(value) {
   if (!value) return '';

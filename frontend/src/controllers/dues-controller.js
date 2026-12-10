@@ -135,21 +135,15 @@ export function createDuesController(ctx) {
       const team = ctx.state.teams.find((t) => String(t.id) === el.dataset.id);
       if (!team) return true;
 
-      const today = ctx.vietnamCalendarDate();
-      const firstMonth = new Date(
-        today.getFullYear(),
-        today.getMonth() + (today.getDate() >= 3 ? 1 : 0),
-        1
-      );
-      const month = `${firstMonth.getFullYear()}-${String(firstMonth.getMonth() + 1).padStart(2, '0')}`;
+      const month = ctx.vietnamToday().slice(0, 7);
 
       return ctx.dialog(
         'Chỉnh sửa quỹ đội',
-        `Đội ${ctx.e(team.name)}. Mức quỹ áp dụng sớm nhất tháng này nếu chỉnh trước ngày 3, hoặc tháng sau từ ngày 3.`,
+        `Đội ${ctx.e(team.name)}. Có thể chọn tháng đã qua; khoản đã đóng và giao dịch thu chi đã ghi vẫn giữ nguyên.`,
         ctx
           .field('dues_amount', 'Mức quỹ mỗi tháng (đồng)', '', 'number', true)
           .replace('min="0" max="999"', 'min="0" max="1000000000000"') +
-          ctx.field('dues_month', 'Tháng áp dụng đề xuất', month, 'month', true),
+          ctx.field('dues_month', 'Tháng bắt đầu áp dụng', month, 'month', true),
         (form) =>
           ctx.submit(form, 'dues-rate', async (data) => {
             await ctx.api.patch(ctx.base(`/teams/${team.id}/dues-rate`), data);

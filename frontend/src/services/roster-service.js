@@ -6,21 +6,12 @@ import {
   latestTeamDuesRate,
   SupabaseApiError,
 } from './service-helpers.js';
-import { compareVietnameseNames, matchesSearch, vietnamToday, formatMonth, earliestDuesMonth } from '../utils.js';
+import { compareVietnameseNames, matchesSearch, vietnamToday, monthStart } from '../utils.js';
 
 function assertValidDuesEffectiveMonth(rawMonth) {
-  const monthStr = String(rawMonth || '').slice(0, 7);
-  if (!/^\d{4}-\d{2}$/.test(monthStr)) {
-    throw new SupabaseApiError('Tháng áp dụng mức quỹ không hợp lệ.', 422);
-  }
-  const earliest = earliestDuesMonth();
-  if (monthStr < earliest) {
-    throw new SupabaseApiError(
-      `Tháng áp dụng không hợp lệ. Theo quy định trước ngày 3, mức quỹ mới chỉ có hiệu lực sớm nhất từ tháng ${formatMonth(earliest)}.`,
-      422
-    );
-  }
-  return `${monthStr}-01`;
+  const start = monthStart(rawMonth);
+  if (!start) throw new SupabaseApiError('Tháng áp dụng mức quỹ không hợp lệ.', 422);
+  return start;
 }
 
 export function createRosterService({ supabase, authService }) {

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(13);
+select plan(16);
 
 create temp table manager_test_context (
   owner_id uuid,
@@ -57,12 +57,20 @@ select throws_ok($$select public.save_team_details(
   'P0001', 'invalid_manager_membership', 'invalid manager rejects entire save');
 select is((select name from public.teams where id=(select team_id from manager_test_context)),
   'Manager Updated', 'team name is unchanged after manager error');
+select lives_ok($$select public.save_team_details(
+  (select club_id from manager_test_context), (select team_id from manager_test_context),
+  'Retroactive', null, null, 200, '2000-01-01')$$,
+  'past dues month is accepted');
+select is((select name from public.teams where id=(select team_id from manager_test_context)),
+  'Retroactive', 'team name changes with retroactive rate');
+select is((select amount from public.team_dues_rates where team_id=(select team_id from manager_test_context) and effective_month='2000-01-01'),
+  200::numeric, 'retroactive rate was saved');
 select throws_ok($$select public.save_team_details(
   (select club_id from manager_test_context), (select team_id from manager_test_context),
-  'Should Not Persist', null, null, 200, '2000-01-01')$$,
-  'P0001', 'invalid_dues_effective_month', 'invalid dues month rejects entire save');
+  'Should Not Persist', null, null, 200, '2000-01-15')$$,
+  'P0001', 'invalid_dues_rate', 'effective date must start a month');
 select is((select name from public.teams where id=(select team_id from manager_test_context)),
-  'Manager Updated', 'team name is unchanged after dues error');
+  'Retroactive', 'team name is unchanged after invalid date');
 
 select * from finish();
 rollback;

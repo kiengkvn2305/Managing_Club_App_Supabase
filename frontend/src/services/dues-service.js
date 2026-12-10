@@ -1,23 +1,10 @@
 import { check, SupabaseApiError } from './service-helpers.js';
-import { vietnamToday, formatMonth } from '../utils.js';
+import { monthStart } from '../utils.js';
 
 function assertValidDuesEffectiveMonth(rawMonth) {
-  const monthStr = String(rawMonth || '').slice(0, 7);
-  if (!/^\d{4}-\d{2}$/.test(monthStr)) {
-    throw new SupabaseApiError('Tháng áp dụng mức quỹ không hợp lệ.', 422);
-  }
-  const todayStr = vietnamToday(); // YYYY-MM-DD (UTC+7)
-  const [curYear, curMonth, curDay] = todayStr.split('-').map(Number);
-  const minYear = curDay < 3 ? curYear : curMonth === 12 ? curYear + 1 : curYear;
-  const minMonth = curDay < 3 ? curMonth : curMonth === 12 ? 1 : curMonth + 1;
-  const earliest = `${minYear}-${String(minMonth).padStart(2, '0')}`;
-  if (monthStr < earliest) {
-    throw new SupabaseApiError(
-      `Tháng áp dụng không hợp lệ. Theo quy định trước ngày 3, mức quỹ mới chỉ có hiệu lực sớm nhất từ tháng ${formatMonth(earliest)}.`,
-      422
-    );
-  }
-  return `${monthStr}-01`;
+  const start = monthStart(rawMonth);
+  if (!start) throw new SupabaseApiError('Tháng áp dụng mức quỹ không hợp lệ.', 422);
+  return start;
 }
 
 export function createDuesService({ supabase }) {
