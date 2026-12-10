@@ -1,5 +1,6 @@
 import { formatMonth } from '../utils.js';
 import { downloadDuesTemplate, parseDuesImport } from '../spreadsheets.js';
+import { monthYearControl } from '../components/ui.js';
 
 export function createDuesController(ctx) {
   async function handleAction(a, el) {
@@ -143,10 +144,13 @@ export function createDuesController(ctx) {
         ctx
           .field('dues_amount', 'Mức quỹ mỗi tháng (đồng)', '', 'number', true)
           .replace('min="0" max="999"', 'min="0" max="1000000000000"') +
-          ctx.field('dues_month', 'Tháng bắt đầu áp dụng', month, 'month', true),
+          monthYearControl('dues_month', 'Tháng bắt đầu áp dụng', month),
         (form) =>
           ctx.submit(form, 'dues-rate', async (data) => {
-            await ctx.api.patch(ctx.base(`/teams/${team.id}/dues-rate`), data);
+            await ctx.api.patch(ctx.base(`/teams/${team.id}/dues-rate`), {
+              dues_amount: data.dues_amount,
+              dues_month: `${data.dues_month_year}-${data.dues_month_month}`,
+            });
             await ctx.loadView();
             ctx.toast('Đã cập nhật quỹ đội.');
           })

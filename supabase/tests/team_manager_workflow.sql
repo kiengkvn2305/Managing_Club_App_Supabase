@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(16);
+select plan(20);
 
 create temp table manager_test_context (
   owner_id uuid,
@@ -71,6 +71,17 @@ select throws_ok($$select public.save_team_details(
   'P0001', 'invalid_dues_rate', 'effective date must start a month');
 select is((select name from public.teams where id=(select team_id from manager_test_context)),
   'Retroactive', 'team name is unchanged after invalid date');
+
+select lives_ok($$select public.save_shared_board_dues_rate(
+  (select club_id from manager_test_context), (select team_id from manager_test_context),
+  40, '2000-01-01')$$, 'board rate accepts a past month');
+select is((select amount from public.shared_board_dues_rates where team_id=(select team_id from manager_test_context) and effective_month='2000-01-01'),
+  40::numeric, 'past board rate was saved');
+select lives_ok($$select public.save_shared_board_dues_rate(
+  (select club_id from manager_test_context), (select team_id from manager_test_context),
+  50, '2000-01-01')$$, 'saving the same board month updates its rate');
+select is((select count(*)::integer from public.shared_board_dues_rates where team_id=(select team_id from manager_test_context) and effective_month='2000-01-01'),
+  1, 'same board month does not create a duplicate');
 
 select * from finish();
 rollback;

@@ -42,6 +42,17 @@ export function dateControl(name, value = "", { id = "", required = false, extra
   return `<div class="date-input-wrap"><input type="text" class="date-display" data-date-display placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" value="${e(display)}" autocomplete="off" ${required ? "required" : ""}><input ${idAttr} ${nameAttr} type="date" value="${e(iso)}" ${required ? "required" : ""} ${extraAttr} tabindex="-1" aria-hidden="true"><button type="button" class="date-picker-trigger" data-date-picker-btn aria-label="Mở lịch chọn ngày" title="Chọn ngày từ lịch">${icon("calendar")}</button></div>`;
 }
 
+export function monthYearControl(name, label, value) {
+  const [year = '', month = ''] = String(value || '').split('-');
+  return `<div class="field"><label for="f-${e(name)}-month">${e(label)}</label><div class="month-year-control">
+    <select id="f-${e(name)}-month" name="${e(name)}_month" aria-label="Tháng áp dụng" required>${Array.from({ length: 12 }, (_, index) => {
+      const option = String(index + 1).padStart(2, '0');
+      return `<option value="${option}" ${option === month ? 'selected' : ''}>Tháng ${index + 1}</option>`;
+    }).join('')}</select>
+    <input type="number" name="${e(name)}_year" aria-label="Năm áp dụng" min="1901" max="9998" step="1" value="${e(year)}" required>
+  </div><small>Chọn cả tháng và năm, kể cả năm đã qua.</small></div>`;
+}
+
 export function field(
   name,
   label,

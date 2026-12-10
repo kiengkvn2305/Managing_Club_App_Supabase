@@ -6,6 +6,7 @@ import {
 } from '../spreadsheets.js';
 import { reviewImport } from '../import-review.js';
 import { avatar, imageUrl } from '../images.js';
+import { monthYearControl } from '../components/ui.js';
 import { currentAcademicYear, TITLE_PRESETS, footLabel as formatFootLabel, statusLabel, matchesSearch, isCoOwnerOrOwner, formatMonth } from '../utils.js';
 
 export function createRosterController(ctx) {
@@ -170,7 +171,7 @@ export function createRosterController(ctx) {
             'number'
           )
           .replace('min="0" max="999"', 'min="0" max="1000000000000"') +
-        ctx.field('dues_month', 'Tháng bắt đầu áp dụng', month, 'month')
+        monthYearControl('dues_month', 'Tháng bắt đầu áp dụng', month)
       : '';
 
     const modal = ctx.dialog(
@@ -201,7 +202,7 @@ export function createRosterController(ctx) {
             ...(data.dues_amount !== undefined && data.dues_amount !== ''
               ? {
                   dues_amount: data.dues_amount,
-                  dues_month: data.dues_month,
+                  dues_month: `${data.dues_month_year}-${data.dues_month_month}`,
                 }
               : {}),
           });

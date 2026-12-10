@@ -13,6 +13,7 @@ import { button, empty } from '../components/ui.js';
 
 export function boardPage() {
   const c = currentClub();
+  const canManageRates = Boolean(c?.can_manage_finance || c?.membership_role === 'owner');
   const isOwner = c?.membership_role === 'owner' || c?.is_system_admin;
   const isLeader = isCoOwnerOrOwner(c);
   const canManage = isLeader || canManageClub(c);
@@ -113,7 +114,8 @@ export function boardPage() {
             </div>
           </div>
           <div class="action-chips">
-            <button type="button" class="chip-button danger" data-action="delete-board-shared-rate" data-id="${r.id}">Xóa</button>
+            ${canManageRates ? `<button type="button" class="chip-button" data-action="edit-board-shared-rate" data-id="${r.id}">Sửa</button>` : ''}
+            ${canManageRates ? `<button type="button" class="chip-button danger" data-action="delete-board-shared-rate" data-id="${r.id}">Xóa</button>` : ''}
           </div>
         </div>`
         )
@@ -369,7 +371,7 @@ export function boardPage() {
           <h2>Ưu đãi quỹ chung cho BCN</h2>
           <p>Mỗi đội có một mức áp dụng cho toàn bộ thành viên BCN.</p>
         </div>
-        ${button('board-shared-dues', 'Đặt mức quỹ')}
+        ${canManageRates ? button('board-shared-dues', 'Đặt mức quỹ') : ''}
       </div>
       ${rates}
     </section>

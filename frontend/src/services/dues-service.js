@@ -298,24 +298,25 @@ export function createDuesService({ supabase }) {
       };
     }
 
-    if (clean === `/clubs/${clubId}/board-dues-rate` && method === 'POST') {
+    const boardSharedRate = clean.match(/\/board-dues-rates?\/(\d+)$/);
+    if ((clean === `/clubs/${clubId}/board-dues-rate` && method === 'POST') ||
+        (boardSharedRate && method === 'PATCH')) {
+      const effective = assertValidDuesEffectiveMonth(data.effective_month);
+      const amount = Number(data.amount);
+      if (!Number.isFinite(amount) || amount < 0 || amount > 1_000_000_000_000) {
+        throw new SupabaseApiError('Mức quỹ BCN phải từ 0 đến 1.000.000.000.000 đồng.', 422);
+      }
       return {
-        data: check(
-          await supabase
-            .from('shared_board_dues_rates')
-            .insert({
-              club_id: clubId,
-              team_id: Number(data.team_id),
-              amount: Number(data.amount),
-              effective_month: `${data.effective_month}-01`,
-            })
-            .select()
-            .single()
-        ),
+        data: check(await supabase.rpc('save_shared_board_dues_rate', {
+          p_club_id: clubId,
+          p_team_id: Number(data.team_id),
+          p_amount: amount,
+          p_effective_month: effective,
+          p_id: boardSharedRate ? Number(boardSharedRate[1]) : null,
+        })),
       };
     }
 
-    const boardSharedRate = clean.match(/\/board-dues-rates?\/(\d+)$/);
     if (boardSharedRate && method === 'DELETE') {
       check(
         await supabase

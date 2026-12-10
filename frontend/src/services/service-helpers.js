@@ -96,6 +96,10 @@ export function check(result) {
       msg = 'Tháng áp dụng mức quỹ không hợp lệ.';
     } else if (msg.includes('invalid_dues_rate')) {
       msg = 'Mức quỹ đội hoặc tháng áp dụng không hợp lệ.';
+    } else if (msg.includes('board_dues_month_exists')) {
+      msg = 'Đội đã có mức quỹ BCN cho tháng này. Hãy sửa dòng mức quỹ đã có.';
+    } else if (msg.includes('board_dues_rate_not_found')) {
+      msg = 'Không tìm thấy mức quỹ BCN. Vui lòng tải lại trang.';
     } else if (result.error.code === '23505' && msg.includes('teams_club_id_name_key')) {
       msg = 'Tên đội bóng này đã được sử dụng trong CLB.';
     } else if (msg.includes('stale_dues_status')) {

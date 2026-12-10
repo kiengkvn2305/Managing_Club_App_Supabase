@@ -1271,6 +1271,7 @@ footer {
   padding: 10px 12px;
   font-size: 13px;
 }
+.month-year-control { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 1fr); gap: 10px; }
 .date-input-wrap {
   position: relative;
   display: flex;

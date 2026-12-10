@@ -1,4 +1,5 @@
 import { matchesSearch, formatDate } from '../utils.js';
+import { monthYearControl } from '../components/ui.js';
 
 const boardTitles = [
   'Chủ nhiệm',
@@ -71,13 +72,7 @@ export function createBoardController(ctx) {
 
   function canManageBoardDues(role) {
     const c = ctx.currentClub();
-    return Boolean(
-      c?.is_system_admin ||
-        role === 'owner' ||
-        c?.membership_role === 'owner' ||
-        ctx.canManageClub(c || role) ||
-        c?.can_manage_finance
-    );
+    return Boolean(c?.can_manage_finance || c?.membership_role === 'owner');
   }
 
   async function handleAction(a, el) {
@@ -199,61 +194,57 @@ export function createBoardController(ctx) {
       return modal;
     }
 
-    if (a === 'board-shared-dues') {
+    if (a === 'board-shared-dues' || a === 'edit-board-shared-rate') {
       if (!ctx.requirePermission(canManageBoardDues(ctx.currentRole()), 'Đặt mức quỹ ưu đãi BCN')) return true;
       if (!ctx.state.teams.length) {
         ctx.toast('Hãy tạo đội bóng trước khi đặt mức quỹ.');
         return true;
       }
-      const today = ctx.vietnamCalendarDate();
-      const firstMonth = new Date(
-        today.getFullYear(),
-        today.getMonth() + (today.getDate() >= 3 ? 1 : 0),
-        1
-      );
-      const initialMonth = `${firstMonth.getFullYear()}-${String(firstMonth.getMonth() + 1).padStart(2, '0')}`;
+      const rate = a === 'edit-board-shared-rate'
+        ? ctx.state.boardSharedRates.find((item) => String(item.id) === el.dataset.id)
+        : null;
+      if (a === 'edit-board-shared-rate' && !rate) return true;
+      const initialMonth = rate?.effective_month?.slice(0, 7) || ctx.vietnamToday().slice(0, 7);
       const fields =
         ctx.select(
           'team_id',
           'Đội bóng',
-          ctx.state.teams.map((team) => [team.id, team.name])
+          ctx.state.teams.map((team) => [team.id, team.name]),
+          rate?.team_id
         ) +
         ctx
           .field(
             'amount',
             'Số tiền BCN phải đóng mỗi tháng (đ)',
-            '',
+            rate?.amount ?? '',
             'number',
             true
           )
           .replace('min="0" max="999"', 'min="0" max="1000000000000"') +
-        ctx.field(
-          'effective_month',
-          'Áp dụng từ tháng',
-          initialMonth,
-          'month',
-          true
-        );
+        monthYearControl('effective_month', 'Áp dụng từ tháng', initialMonth);
 
       return ctx.dialog(
-        'Ưu đãi quỹ chung BCN',
-        'Áp dụng cho mọi thành viên BCN trong đội đã chọn; 0 đồng là không phải đóng. Từ ngày 3, mức mới áp dụng sớm nhất tháng sau. Khoản đã ghi và tháng trước không thay đổi.',
+        rate ? 'Chỉnh sửa mức quỹ BCN' : 'Ưu đãi quỹ chung BCN',
+        'Áp dụng cho mọi thành viên BCN trong đội đã chọn; 0 đồng là không phải đóng. Có thể chọn tháng đã qua; khoản đã ghi vẫn giữ nguyên.',
         fields,
         (form) =>
           ctx.submit(
             form,
             'board-dues',
             async (data) => {
-              if (!/^\d+$/.test(data.amount) || !data.effective_month) {
+              const effectiveMonth = `${data.effective_month_year}-${data.effective_month_month}`;
+              if (!/^\d+$/.test(data.amount) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth)) {
                 throw new Error(
                   'Vui lòng nhập số tiền và tháng áp dụng hợp lệ.'
                 );
               }
-              await ctx.api.post(ctx.base('/board-dues-rate'), {
+              const payload = {
                 team_id: Number(data.team_id),
                 amount: Number(data.amount),
-                effective_month: data.effective_month,
-              });
+                effective_month: effectiveMonth,
+              };
+              if (rate) await ctx.api.patch(ctx.base(`/board-dues-rates/${rate.id}`), payload);
+              else await ctx.api.post(ctx.base('/board-dues-rate'), payload);
               await ctx.loadView();
               ctx.toast('Đã lưu mức quỹ ưu đãi.');
             },
