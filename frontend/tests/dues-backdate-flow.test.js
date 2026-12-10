@@ -4,6 +4,7 @@ import { monthYearControl } from '../src/components/ui.js';
 import { createDuesService } from '../src/services/dues-service.js';
 import { state } from '../src/state.js';
 import { boardPage } from '../src/views/board-page.js';
+import { page } from '../src/pages.js';
 
 test('month and year control permits selecting an earlier year directly', () => {
   const html = monthYearControl('dues_month', 'Tháng bắt đầu áp dụng', '2025-03');
@@ -38,4 +39,20 @@ test('club owner sees edit action for an existing board rate', () => {
     boardMembers: [], teams: [{ id: 8, name: 'Đội A' }], boardTasks: [], clubMemberships: [],
   });
   assert.match(boardPage(), /data-action="edit-board-shared-rate" data-id="5"/);
+});
+
+test('team card shows historical rates even when a newer rate is current', () => {
+  Object.assign(state, {
+    loading: false, route: 'teams', error: '',
+    clubs: [{ id: 2, name: 'CLB', membership_role: 'owner', can_view_finance: true, can_manage_finance: true }],
+    clubId: 2,
+    teams: [{ id: 8, name: 'Đội A', format: '7', members_count: 0, managers: [],
+      monthly_dues: { amount: 200000, effective_month: '2026-01-01' },
+      dues_rates: [{ amount: 200000, effective_month: '2026-01-01' }, { amount: 100000, effective_month: '2024-05-01' }],
+    }],
+  });
+  const html = page();
+  assert.match(html, /Xem 2 mức quỹ theo tháng/);
+  assert.match(html, /Từ 05\/2024/);
+  assert.match(html, /Từ 01\/2026/);
 });

@@ -90,6 +90,10 @@ export function createRosterService({ supabase, authService }) {
           (player) => player.team_id === team.id
         ).length,
         monthly_dues: latestTeamDuesRate(duesRates, team.id),
+        dues_rates: duesRates
+          .filter((rate) => String(rate.team_id) === String(team.id))
+          .sort((a, b) => String(b.effective_month).localeCompare(String(a.effective_month)))
+          .map((rate) => ({ effective_month: rate.effective_month, amount: Number(rate.amount) })),
         captain_name:
           captains.find((player) => player.id === team.captain_id)?.full_name ||
           null,

@@ -159,7 +159,7 @@ export function createRosterController(ctx) {
 
     const month = ctx.vietnamToday().slice(0, 7);
     const duesInfo = team.monthly_dues
-      ? `<p>Mức quỹ gần nhất: ${ctx.e(Number(team.monthly_dues.amount).toLocaleString('vi-VN'))} đ/tháng, từ ${ctx.e(formatMonth(team.monthly_dues.effective_month))}.</p>`
+      ? `<p>Mức quỹ đang áp dụng: ${ctx.e(Number(team.monthly_dues.amount).toLocaleString('vi-VN'))} đ/tháng, từ ${ctx.e(formatMonth(team.monthly_dues.effective_month))}. Mức quỹ lùi tháng chỉ áp dụng đến trước mốc mới hơn nếu đã có.</p>`
       : '<p>Đội chưa thiết lập mức quỹ.</p>';
     const duesFields = ctx.currentClub()?.can_manage_finance
       ? duesInfo +

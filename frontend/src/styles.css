@@ -1272,6 +1272,10 @@ footer {
   font-size: 13px;
 }
 .month-year-control { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 1fr); gap: 10px; }
+.team-rate-history { margin: 8px 0 16px; font-size: 12px; }
+.team-rate-history summary { cursor: pointer; color: var(--muted); }
+.team-rate-history ul { list-style: none; padding: 0; margin: 8px 0 0; }
+.team-rate-history li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .date-input-wrap {
   position: relative;
   display: flex;

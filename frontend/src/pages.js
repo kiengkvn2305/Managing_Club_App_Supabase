@@ -97,6 +97,7 @@ function teams() {
                   : ''
               }
             </div>
+            ${c?.can_view_finance && t.dues_rates?.length ? `<details class="team-rate-history"><summary>Xem ${t.dues_rates.length} mức quỹ theo tháng</summary><ul>${t.dues_rates.map((rate) => `<li><span>Từ ${e(formatMonth(rate.effective_month))}</span><strong>${e(number(rate.amount))} đ</strong></li>`).join('')}</ul></details>` : ''}
             <div class="team-actions team-card-footer">
               <button class="chip-button primary" data-action="team-members" data-id="${t.id}">Xem đội hình →</button>
               ${
