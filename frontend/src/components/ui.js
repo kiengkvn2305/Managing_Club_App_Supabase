@@ -121,7 +121,7 @@ export function dialog(
     "close",
     () => {
       el.remove();
-      if (previous?.isConnected) previous.focus();
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
     },
     { once: true },
   );

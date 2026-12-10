@@ -1,7 +1,7 @@
 import { formatMonth } from '../utils.js';
 import { downloadDuesTemplate, parseDuesImport, exportDues } from '../spreadsheets.js';
 import { monthYearControl } from '../components/ui.js';
-import { summarizeMemberDues, getFilteredDuesRows } from '../dues-page.js';
+import { summarizeMemberDues, getFilteredDuesRows, DUES_PER_PAGE } from '../dues-page.js';
 
 export function createDuesController(ctx) {
   async function handleAction(a, el) {
@@ -41,7 +41,7 @@ export function createDuesController(ctx) {
               idempotency_key:
                 form.dataset.idempotencyKey || (form.dataset.idempotencyKey = crypto.randomUUID()),
             });
-            await ctx.loadView();
+            await ctx.loadView({ preserveScroll: true });
             ctx.toast(`Đã ghi quỹ cho ${person.name}.`);
           })
       );
@@ -79,7 +79,7 @@ export function createDuesController(ctx) {
               status: data.status,
               reason: data.reason,
             });
-            await ctx.loadView();
+            await ctx.loadView({ preserveScroll: true });
             ctx.toast('Đã điều chỉnh trạng thái quỹ.');
           })
       );
@@ -117,7 +117,7 @@ export function createDuesController(ctx) {
               idempotency_key:
                 form.dataset.idempotencyKey || (form.dataset.idempotencyKey = crypto.randomUUID()),
             });
-            await ctx.loadView();
+            await ctx.loadView({ preserveScroll: true });
             ctx.toast('Đã ghi quỹ.');
           })
       );
@@ -220,6 +220,15 @@ export function createDuesController(ctx) {
             ctx.toast('Đã cập nhật mức phí duy trì.');
           })
       );
+    }
+
+    if (a === 'dues-prev' || a === 'dues-next') {
+      const total = getFilteredDuesRows(ctx.state.dues).length;
+      const lastPage = Math.max(1, Math.ceil(total / DUES_PER_PAGE));
+      const cur = Math.min(Math.max(1, Number(ctx.state.duesPage) || 1), lastPage);
+      ctx.state.duesPage = Math.min(lastPage, Math.max(1, cur + (a === 'dues-next' ? 1 : -1)));
+      ctx.render({ preserveScroll: true });
+      return true;
     }
 
     return false;

@@ -314,7 +314,15 @@ function updateNotificationBadge() {
   });
 }
 
-function render() {
+function render({ preserveScroll = false } = {}) {
+  const savedScroll =
+    preserveScroll && typeof window !== 'undefined'
+      ? {
+          x: window.scrollX || 0,
+          y: window.scrollY || 0,
+          tables: [...(root?.querySelectorAll?.('.table-wrap') || [])].map((el) => el.scrollLeft),
+        }
+      : null;
   if (['forgot', 'reset'].includes(s.authMode)) {
     root.innerHTML = passwordResetPage(s);
     startVietnamClock();
@@ -466,6 +474,19 @@ function render() {
     </div>
   `;
   startVietnamClock();
+  if (savedScroll) {
+    const applyScroll = () => {
+      const wraps = root?.querySelectorAll?.('.table-wrap') || [];
+      savedScroll.tables.forEach((left, idx) => {
+        if (wraps[idx]) wraps[idx].scrollLeft = left;
+      });
+      window.scrollTo(savedScroll.x, savedScroll.y);
+    };
+    applyScroll();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(applyScroll);
+    }
+  }
 }
 
 function clearSession() {
@@ -607,16 +628,18 @@ async function loadApp() {
   }
 }
 
-async function loadView() {
+async function loadView({ preserveScroll = false } = {}) {
   abortController?.abort();
   abortController = new AbortController();
   const signal = abortController.signal;
   const tenant = s.clubId;
   const route = s.route;
 
-  clearData();
-  s.loading = true;
-  render();
+  if (!preserveScroll) {
+    clearData();
+    s.loading = true;
+    render();
+  }
 
   try {
     if (
@@ -945,7 +968,8 @@ async function loadView() {
 
     if (signal.aborted || !s.user) return;
     s.loading = false;
-    render();
+    s.error = '';
+    render({ preserveScroll });
   } catch (error) {
     if (error.name === 'AbortError' || signal.aborted || !s.user) return;
     s.loading = false;
@@ -1431,6 +1455,7 @@ root.addEventListener('change', (event) => {
     const data = values(event.target.closest('form'));
     s.duesDirection = data.direction || 'asc';
     s.duesStatus = data.status || '';
+    s.duesPage = 1;
     render();
     return;
   }
@@ -1444,6 +1469,7 @@ root.addEventListener('change', (event) => {
     s.matchesPage = 1;
     s.financePage = 1;
     s.financeAdjustmentPage = 1;
+    s.duesPage = 1;
     s.duesSearch = '';
     s.duesTeam = '';
     s.duesStatus = '';
@@ -1551,6 +1577,7 @@ root.addEventListener('submit', (event) => {
     s.duesSearch = data.q || '';
     s.duesDirection = data.direction || 'asc';
     s.duesStatus = data.status || '';
+    s.duesPage = 1;
     loadView();
     return;
   }
@@ -1631,6 +1658,7 @@ root.addEventListener('input', (event) => {
   }
   if (event.target.closest('[data-form="dues-filter"]') && event.target.name === 'q') {
     s.duesSearch = event.target.value;
+    s.duesPage = 1;
     render();
     const input = root.querySelector('[data-form="dues-filter"] [name="q"]');
     if (input) {

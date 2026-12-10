@@ -42,6 +42,7 @@ export const state = {
   plannedExpenses: [],
   financePage: 1,
   dues: [],
+  duesPage: 1,
   duesMonth: '',
   duesSearch: '',
   duesDirection: 'asc',

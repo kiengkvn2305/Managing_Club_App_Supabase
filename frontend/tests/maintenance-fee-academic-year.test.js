@@ -4,6 +4,7 @@ import ExcelJS from 'exceljs';
 import { currentAcademicYear, statusLabel } from '../src/utils.js';
 import { parseMembers, buildMembersWorkbook, buildDuesExportWorkbook } from '../src/spreadsheets.js';
 import { duesPage, getFilteredDuesRows } from '../src/dues-page.js';
+import { createDuesController } from '../src/controllers/dues-controller.js';
 import { state } from '../src/state.js';
 import { createDuesService } from '../src/services/dues-service.js';
 import { createRosterService } from '../src/services/roster-service.js';
@@ -306,4 +307,85 @@ test('rosterService filters members without academic_year requirement', async ()
   const res = await rosterService.members(1, new URLSearchParams('status=active'));
   assert.equal(res.data.length, 1);
   assert.equal(res.data[0].full_name, 'SV Năm 1');
+});
+
+test('duesPage paginates 55 members at 15 per page (1 / 4) and saving record/correct dues preserves page and scroll', async () => {
+  const members55 = Array.from({ length: 55 }, (_, i) => ({
+    player_id: i + 1,
+    name: `Thành viên ${String(i + 1).padStart(2, '0')}`,
+    date_of_birth: '2004-01-15',
+    email: null,
+    status: 'active',
+    teams: [{ team_id: 10, name: 'Đội 1', amount: 150000, status: 'debt' }],
+  }));
+
+  Object.assign(state, {
+    clubs: [{ id: 1, membership_role: 'treasurer', can_view_finance: true, can_manage_finance: true }],
+    clubId: 1,
+    duesMonth: '2026-11',
+    duesSearch: '',
+    duesStatus: '',
+    duesDirection: 'asc',
+    duesPage: 1,
+    dues: members55,
+  });
+
+  const page1Html = duesPage();
+  assert.match(page1Html, /55 thành viên/);
+  assert.match(page1Html, /1 \/ 4/);
+  assert.match(page1Html, /data-action="dues-prev"[^>]*disabled/);
+  assert.doesNotMatch(page1Html, /data-action="dues-next"[^>]*disabled/);
+  assert.equal((page1Html.match(/data-action="correct-dues"/g) || []).length, 15);
+  assert.equal(getFilteredDuesRows().length, 55);
+
+  const loadViewCalls = [];
+  const renderCalls = [];
+  let submittedHandler = null;
+  const ctrl = createDuesController({
+    state,
+    currentClub: () => state.clubs[0],
+    requirePermission: () => true,
+    e: (v) => String(v ?? ''),
+    number: (v) => String(v ?? 0),
+    select: () => '<select></select>',
+    field: () => '<input min="0" max="999">',
+    base: (s = '') => `/clubs/1${s}`,
+    api: {
+      post: async () => ({ data: {} }),
+      patch: async () => ({ data: {} }),
+    },
+    dialog: (_t, _d, _f, onSubmit) => {
+      submittedHandler = onSubmit;
+      return true;
+    },
+    submit: async (_form, _kind, fn) => {
+      await fn({ months: 1, status: 'paid', reason: 'Đã chuyển khoản' });
+      return true;
+    },
+    loadView: async (opts) => {
+      loadViewCalls.push(opts);
+    },
+    render: (opts) => {
+      renderCalls.push(opts);
+    },
+    toast: () => {},
+  });
+
+  await ctrl.handleAction('dues-next', { dataset: {} });
+  await ctrl.handleAction('dues-next', { dataset: {} });
+  assert.equal(state.duesPage, 3);
+  assert.deepEqual(renderCalls.at(-1), { preserveScroll: true });
+
+  const page3Html = duesPage();
+  assert.match(page3Html, /3 \/ 4/);
+
+  await ctrl.handleAction('record-dues', { dataset: { id: '35' } });
+  await submittedHandler({ dataset: {} });
+  assert.equal(state.duesPage, 3, 'record-dues must keep user on page 3');
+  assert.deepEqual(loadViewCalls.at(-1), { preserveScroll: true });
+
+  await ctrl.handleAction('correct-dues', { dataset: { id: '35' } });
+  await submittedHandler({ dataset: {} });
+  assert.equal(state.duesPage, 3, 'correct-dues must keep user on page 3');
+  assert.deepEqual(loadViewCalls.at(-1), { preserveScroll: true });
 });

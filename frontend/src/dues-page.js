@@ -3,6 +3,8 @@ import { state as s, currentClub } from './state.js';
 import { escapeHtml as e, number, compareVietnameseNames, matchesSearch } from './utils.js';
 import { empty, button } from './components/ui.js';
 
+export const DUES_PER_PAGE = 15;
+
 export const DUES_STATUS_LABELS = {
   paid: 'Đã đóng',
   exempt: 'Miễn đóng',
@@ -106,7 +108,12 @@ export function duesPage() {
     `;
   }
 
-  const rows = getFilteredDuesRows();
+  const allRows = getFilteredDuesRows();
+  const total = allRows.length;
+  const lastPage = Math.max(1, Math.ceil(total / DUES_PER_PAGE));
+  const currentPage = Math.min(Math.max(1, Number(s.duesPage) || 1), lastPage);
+  s.duesPage = currentPage;
+  const rows = allRows.slice((currentPage - 1) * DUES_PER_PAGE, currentPage * DUES_PER_PAGE);
   const club = currentClub();
   const maintenanceFee = club?.maintenance_fee ?? 50000;
 
@@ -225,7 +232,8 @@ export function duesPage() {
                     .join('')}
                 </tbody>
               </table>
-            </div>`
+            </div>
+            <div class="table-footer"><span>${number(total)} thành viên</span><div><button class="icon-button" data-action="dues-prev" aria-label="Trang trước" ${currentPage <= 1 ? 'disabled' : ''}>←</button> ${currentPage} / ${lastPage} <button class="icon-button" data-action="dues-next" aria-label="Trang sau" ${currentPage >= lastPage ? 'disabled' : ''}>→</button></div></div>`
           : empty('Không có khoản quỹ phù hợp', 'Thay đổi bộ lọc hoặc thiết lập mức quỹ trong phần đội bóng.')
       }
     </section>
